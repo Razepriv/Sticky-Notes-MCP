@@ -11,7 +11,7 @@ extension String {
         singleLine.removingHiddenCharacters.singleLine.limited(to: limit, bytes: limit * 16)
     }
 
-    var isVisible: Bool {
+    public var isVisible: Bool {
         unicodeScalars.contains {
             let properties = $0.properties
             return !properties.isWhitespace && !properties.isDefaultIgnorableCodePoint

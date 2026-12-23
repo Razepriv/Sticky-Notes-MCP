@@ -1,16 +1,19 @@
 import Foundation
 import Testing
-import TodoCore
+@testable import TodoCore
 @testable import todo_note
 
 struct MCPServerTests {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
     let store: Store
     let server: MCPServer
 
     init() throws {
-        store = try Store(folder: FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)"))
-        server = MCPServer(store: store, agent: .codex)
+        store = try Store(folder: folder)
+        server = MCPServer(folder: folder, agent: .codex, log: Log(file: folder.appending(path: "helper.log")))
     }
+
+    var log: String { (try? String(contentsOf: folder.appending(path: "helper.log"), encoding: .utf8)) ?? "" }
 
     func send(_ method: String, _ params: [String: Any] = [:]) throws -> [String: Any] {
         let message: [String: Any] = ["jsonrpc": "2.0", "id": 7, "method": method, "params": params]
@@ -68,5 +71,43 @@ struct MCPServerTests {
         #expect(server.respond(to: "not json")?.contains("-32700") == true)
         #expect((try send("resources/list")["error"] as? [String: Any])?["code"] as? Int == -32601)
         #expect(try send("ping")["result"] != nil)
+    }
+
+    @Test(arguments: ["\u{200B}", " \u{202E}\u{0} ", "\u{FEFF}\n"])
+    func aTitleWithNothingVisibleIsMissing(title: String) throws {
+        let reply = try call("add_item", ["kind": "review", "title": title, "folder": "/work"])
+        #expect(reply.isError)
+        #expect(reply.text == "title is required.")
+        #expect(try store.visibleItems().isEmpty)
+    }
+
+    @Test func saysWhenALinkIsLeftOut() throws {
+        let reply = try call("add_item", ["kind": "review", "title": "x", "folder": "/work", "link": "http://a.test"])
+        let item = try #require(try store.visibleItems().first)
+        #expect(!reply.isError)
+        #expect(item.link == nil)
+        #expect(reply.text == HookHandler.receipt(for: item.id)
+            + " The link was left out: only absolute file paths and https addresses work.")
+
+        let kept = try call("add_item", ["kind": "todo", "title": "y", "folder": "/work", "link": "/tmp/a"])
+        #expect(!kept.text.contains("left out"))
+    }
+
+    @Test func saysHowItemsClear() {
+        #expect(MCPServer.instructions.contains(
+            "Questions and reviews clear when the user replies, and to-dos stay until the user closes them."))
+    }
+
+    @Test func logsDatabaseFailuresWithTheToolButNotTheAgentsMistakes() throws {
+        _ = try call("add_item", ["kind": "review", "folder": "/work"])
+        _ = try call("delete_everything", ["folder": "/work"])
+        #expect(log.isEmpty)
+
+        try store.db.run("CREATE TRIGGER fail BEFORE INSERT ON items BEGIN SELECT RAISE(ABORT, 'no'); END")
+        let reply = try call("add_item", ["kind": "review", "title": "SECRET", "folder": "/work"])
+        #expect(reply.isError)
+        #expect(reply.text.hasPrefix("The note could not be updated"))
+        #expect(log.contains("mcp codex add_item: "))
+        #expect(!log.contains("SECRET"))
     }
 }

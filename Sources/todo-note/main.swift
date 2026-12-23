@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import TodoCore
 
 // TODO_NOTE_HOME moves the data and log into one folder, so tests never touch the real note.
@@ -15,34 +16,30 @@ guard arguments.count == 2, let mode = arguments.first, let agent = arguments.la
 }
 
 if mode == "hook" {
+    let event = Mutex("unknown event")
     // A hook must never hold up or fail the agent: it gives up after 2 seconds and always succeeds.
     DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
-        log.write("hook \(agent.rawValue): stopped after 2 seconds")
+        log.write("hook \(agent.rawValue) \(event.withLock { $0 }): stopped after 2 seconds")
         _exit(0)
     }
     do {
         let input = try FileHandle.standardInput.readToEnd() ?? Data()
+        event.withLock { $0 = HookHandler.eventName(in: input) }
         try HookHandler(store: Store(folder: dataFolder), agent: agent).handle(input)
     } catch {
-        log.write("hook \(agent.rawValue): \(error)")
+        log.write("hook \(agent.rawValue) \(event.withLock { $0 }): \(error)")
     }
     exit(0)
 }
 
 do {
-    let store = try Store(folder: dataFolder)
-    do {
-        try store.deleteOldItems()
-    } catch {
-        // Cleanup can wait for the next start; the agent still needs its answers now.
-        log.write("mcp \(agent.rawValue): cleanup skipped: \(error)")
-    }
-    let server = MCPServer(store: store, agent: agent)
-    while let line = readLine() {
-        guard let reply = server.respond(to: line) else { continue }
-        FileHandle.standardOutput.write(Data((reply + "\n").utf8))
-    }
+    try Store(folder: dataFolder).deleteOldItems()
 } catch {
-    log.write("mcp \(agent.rawValue): \(error)")
-    exit(1)
+    // Cleanup can wait for the next start; the agent still needs its answers now.
+    log.write("mcp \(agent.rawValue): cleanup skipped: \(error)")
+}
+let server = MCPServer(folder: dataFolder, agent: agent, log: log)
+while let line = readLine() {
+    guard let reply = server.respond(to: line) else { continue }
+    FileHandle.standardOutput.write(Data((reply + "\n").utf8))
 }

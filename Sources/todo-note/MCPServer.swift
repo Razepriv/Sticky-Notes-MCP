@@ -2,15 +2,18 @@ import Foundation
 import TodoCore
 
 /// A minimal MCP server: one JSON message per line in, at most one per line out.
+/// The note is opened for each call, so a replaced database file is picked up.
 struct MCPServer {
-    let store: Store
+    let folder: URL
     let agent: Agent
+    let log: Log
 
     static let instructions = """
         Todo Note is the user's sticky note. Call add_item when you finish work the user should check \
         (kind "review"), when you are blocked on an answer from the user (kind "question"), or when you find a \
         follow-up task for the user (kind "todo"). Do not add items for quick replies or routine steps. Use a \
-        short, specific title. Always pass your working folder. Items clear themselves when the user replies.
+        short, specific title. Always pass your working folder. Questions and reviews clear when the user \
+        replies, and to-dos stay until the user closes them.
         """
 
     func respond(to line: String) -> String? {
@@ -43,34 +46,51 @@ struct MCPServer {
 
     private func call(_ tool: String?, _ arguments: [String: Any]) -> (text: String, isError: Bool) {
         func text(_ key: String) -> String? {
-            (arguments[key] as? String).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+            (arguments[key] as? String).flatMap { $0.isVisible ? $0 : nil }
         }
         guard let folder = text("folder") else { return ("folder is required: pass your working folder.", true) }
-        do {
-            switch tool {
-            case "add_item":
-                guard let kind = text("kind").flatMap(Kind.init), kind != .permission else {
-                    return ("kind must be question, review, or todo.", true)
-                }
-                guard let title = text("title") else { return ("title is required.", true) }
-                if kind == .question, text("question") == nil {
-                    return ("question is required when kind is question.", true)
-                }
-                let draft = Draft(kind: kind, title: title, question: text("question"), details: text("details"),
-                                  prompt: text("prompt"), link: text("link"))
-                return (HookHandler.receipt(for: try store.add(draft, agent: agent, folder: folder)), false)
-            case "list_items":
+        switch tool {
+        case "add_item":
+            guard let kind = text("kind").flatMap(Kind.init), kind != .permission else {
+                return ("kind must be question, review, or todo.", true)
+            }
+            guard let title = text("title") else { return ("title is required.", true) }
+            if kind == .question, text("question") == nil {
+                return ("question is required when kind is question.", true)
+            }
+            let draft = Draft(kind: kind, title: title, question: text("question"), details: text("details"),
+                              prompt: text("prompt"), link: text("link"))
+            let droppedLink = text("link") != nil && draft.link == nil
+            return withStore("add_item") { store in
+                let receipt = HookHandler.receipt(for: try store.add(draft, agent: agent, folder: folder))
+                return droppedLink
+                    ? receipt + " The link was left out: only absolute file paths and https addresses work."
+                    : receipt
+            }
+        case "list_items":
+            return withStore("list_items") { store in
                 let items = try store.items(folder: folder, state: text("state").flatMap(ItemState.init))
                 let rows = items.map {
                     ["id": $0.id, "kind": $0.kind.rawValue, "title": $0.title, "state": $0.state.rawValue]
                 }
                 let data = try JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys])
-                return (String(decoding: data, as: UTF8.self), false)
-            default:
-                return ("Unknown tool.", true)
+                return String(decoding: data, as: UTF8.self)
             }
+        default:
+            return ("Unknown tool.", true)
+        }
+    }
+
+    /// `tool` is logged, so it must be one of our own names and never the agent's text.
+    private func withStore(_ tool: StaticString, _ body: (Store) throws -> String) -> (text: String, isError: Bool) {
+        var failure = "The note could not be opened"
+        do {
+            let store = try Store(folder: self.folder)
+            failure = "The note could not be updated"
+            return (try body(store), false)
         } catch {
-            return ("The note could not be updated: \(error)", true)
+            log.write("mcp \(agent.rawValue) \(tool): \(error)")
+            return ("\(failure): \(error)", true)
         }
     }
 

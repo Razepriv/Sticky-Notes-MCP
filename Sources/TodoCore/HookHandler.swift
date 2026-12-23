@@ -14,10 +14,17 @@ public struct HookHandler {
         self.agent = agent
     }
 
-    public static let eventNames: Set<String> = [
+    private static let eventNames: Set<String> = [
         "UserPromptSubmit", "PermissionRequest", "Notification", "PostToolUse", "PostToolUseFailure", "Stop",
         "Interrupt",
     ]
+
+    /// For the log. The name comes from outside, so only known names are ever repeated.
+    public static func eventName(in input: Data) -> String {
+        let event = try? JSONSerialization.jsonObject(with: input) as? [String: Any]
+        guard let name = event?["hook_event_name"] as? String, eventNames.contains(name) else { return "unknown event" }
+        return name
+    }
 
     public func handle(_ input: Data) throws {
         guard let event = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
