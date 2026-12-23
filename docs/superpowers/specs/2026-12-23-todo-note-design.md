@@ -208,11 +208,11 @@ For `question` items with a known chat, the app also continues the agent once th
 | Outcome | Result |
 |---|---|
 | Succeeds | Becomes a `review` item with the agent's reply as its details, unless the agent added a `question` or `review` itself during the run, even one you have closed since |
-| Fails, or runs over 30 minutes | Is stopped, returns as the original question marked "Couldn't continue," and the chat opens. If the chat has a newer item by then, that one stays instead |
+| Fails, or runs over 30 minutes | Is stopped, returns as the original question marked "Couldn't continue," and the chat opens. If the chat has got a newer `question` or `review` by then, even one you have closed since, the original question is closed instead |
 | App quits, or you reply in the chat, during the 5 seconds | Nothing is sent |
 | App quits while it is running | The agent is stopped. The item returns as `open`, marked "Couldn't confirm it finished." After a crash, the same happens at the next launch. |
 
-A chat is continued for one question at a time. If you approve another one in the same chat meanwhile, it stays crossed off, with **Undo**, until the first is done. The same goes for a question that a permission request from its chat covers. Until it is sent, you can take it back in three ways: **Undo**, a reply in the chat, or turning the toggle off, which only closes the item.
+A chat is continued for one question at a time. If you approve another one in the same chat meanwhile, it stays crossed off, with **Undo**, until the first is done. A question that a permission request from its chat covers also waits, and is back on the note, still crossed off, once the request is gone. Until it is sent, you can take it back in three ways: **Undo**, a reply in the chat, or turning the toggle off, which only closes the item.
 
 The agent runs with your normal permission settings. The app never passes a flag that skips permissions. Nobody can answer a permission pop-up during such a run, so if the agent needs one, its reply says so.
 
