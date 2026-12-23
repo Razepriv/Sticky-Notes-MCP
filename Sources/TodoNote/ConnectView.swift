@@ -9,7 +9,7 @@ final class Connection: Identifiable {
 
     let agent: Agent
     private let settings: Settings
-    private(set) var isConnected = false
+    private(set) var state: Connector.State = .notConnected
     private(set) var isWorking = false
     private(set) var message: String?
     /// The change waiting for the user's yes.
@@ -28,6 +28,14 @@ final class Connection: Identifiable {
 
     var isInstalled: Bool { agent.executable(in: settings.searchPath) != nil }
 
+    var stateText: String {
+        switch state {
+        case .connected: "Connected"
+        case .partly: "Partly connected"
+        case .notConnected: "Not connected"
+        }
+    }
+
     var changes: [String] {
         switch step {
         case .connect: connector.connectingChanges
@@ -36,10 +44,18 @@ final class Connection: Identifiable {
         }
     }
 
-    func refresh() { isConnected = connector.isConnected }
+    func refresh() { state = connector.state }
+
+    /// Called when the window is opened again. An old message or an unconfirmed step goes, unless a change is running.
+    func reopen() {
+        guard !isWorking else { return }
+        step = nil
+        message = nil
+        refresh()
+    }
 
     func confirm() async {
-        guard let step else { return }
+        guard let step, !isWorking else { return }
         self.step = nil
         isWorking = true
         defer { isWorking = false; refresh() }
@@ -80,10 +96,11 @@ private struct AgentSection: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(verbatim: connection.agent.name).font(.headline)
-                Text(connection.isConnected ? "Connected" : "Not connected").foregroundStyle(.secondary)
+                Text(verbatim: connection.stateText).foregroundStyle(.secondary)
                 Spacer()
                 if connection.isWorking { ProgressView().controlSize(.small) }
-                Button("Disconnect") { connection.step = .disconnect }.disabled(!connection.isConnected)
+                // Available unless there is nothing to take out, even when the agent's command is gone.
+                Button("Disconnect") { connection.step = .disconnect }.disabled(connection.state == .notConnected)
                 Button("Connect") { connection.step = .connect }.disabled(!connection.isInstalled)
             }
             .disabled(connection.isWorking)
@@ -116,27 +133,30 @@ private struct AgentSection: View {
 @MainActor
 final class ConnectWindow {
     private let settings: Settings
+    /// Made once, so a change that is running keeps its place when the window is opened again.
+    private let connections: [Connection]
     private var window: NSWindow?
 
-    init(settings: Settings) { self.settings = settings }
+    init(settings: Settings) {
+        self.settings = settings
+        connections = [Agent.claude, .codex].map { Connection(agent: $0, settings: settings) }
+    }
 
     func show() async {
         // Looked up each time, so a command that has moved is found again.
         if let path = try? await LoginShell.searchPath() { settings.searchPath = path }
-        let host = NSHostingController(rootView: ConnectView(
-            connections: [Agent.claude, .codex].map { Connection(agent: $0, settings: settings) }))
-        host.sizingOptions = [.preferredContentSize]
-        let window = window ?? NSWindow(contentViewController: host)
-        if self.window == nil {
+        connections.forEach { $0.reopen() }
+        if window == nil {
+            let host = NSHostingController(rootView: ConnectView(connections: connections))
+            host.sizingOptions = [.preferredContentSize]
+            let window = NSWindow(contentViewController: host)
             window.title = "Connect agents"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
             self.window = window
-        } else {
-            window.contentViewController = host
         }
         NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        window?.makeKeyAndOrderFront(nil)
     }
 }

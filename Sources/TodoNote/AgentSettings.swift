@@ -40,7 +40,9 @@ struct AgentSettings {
     private static let script = #"""
         (function (text, command, events, timeouts, rule) {
           const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
-          const isOurs = hook => isObject(hook) && /\/todo-note'? hook (claude|codex)$/.test(hook.command);
+          // Only a command that is nothing but our helper: its path as shellQuoted writes it, or a plain absolute path.
+          const isOurs = hook => isObject(hook) && typeof hook.command === "string" &&
+            /^(?:'(?:[^']|'\\'')*\/todo-note'|\/[^\s'"]*\/todo-note) hook (?:claude|codex)$/.test(hook.command);
           const expect = (isFine, name) => { if (!isFine) throw new Error(name + " is not in the expected form"); };
 
           const settings = text.trim() === "" ? {} : JSON.parse(text);

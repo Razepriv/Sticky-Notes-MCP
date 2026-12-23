@@ -10,7 +10,8 @@ struct Command: Equatable, Sendable {
     var arguments: [String]
     var folder: URL?
     var searchPath: String
-    var environment: [String: String] = [:]
+    /// Added to the app's own environment. A nil value removes that variable.
+    var environment: [String: String?] = [:]
 
     /// Runs the program and returns what it printed. Throws if it fails, takes longer than `limit`,
     /// or the task is cancelled. In the last two cases everything the program started is stopped first,
@@ -27,8 +28,9 @@ struct Command: Equatable, Sendable {
         process.executableURL = executable
         process.arguments = arguments
         process.currentDirectoryURL = folder
-        process.environment = ProcessInfo.processInfo.environment
-            .merging(["PATH": searchPath]) { $1 }.merging(environment) { $1 }
+        var variables = ProcessInfo.processInfo.environment.merging(["PATH": searchPath]) { $1 }
+        for (name, value) in environment { variables[name] = value }
+        process.environment = variables
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = try FileHandle(forWritingTo: output)
         process.standardError = FileHandle.nullDevice

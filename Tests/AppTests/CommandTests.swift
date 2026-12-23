@@ -75,6 +75,12 @@ struct CommandTests {
         #expect(kill(id, 0) != 0)
     }
 
+    @Test func aNilEnvironmentValueRemovesTheVariable() async throws {
+        let command = Command(executable: URL(filePath: "/bin/sh"), arguments: ["-c", "echo ${HOME-gone}"],
+                              searchPath: "/usr/bin:/bin", environment: ["HOME": nil])
+        #expect(try await command.run(limit: 10) == "gone\n")
+    }
+
     @Test func quotesTextForTheShell() async throws {
         let text = "it's $(whoami) `id` \"x\" \\ ; *"
         #expect(try await shell("printf %s \(shellQuoted(text))").run(limit: 10) == text)

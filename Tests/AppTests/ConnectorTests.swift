@@ -98,118 +98,354 @@ struct AgentSettingsTests {
     func refusesSettingsItDoesNotUnderstand(text: String) {
         #expect(throws: AgentSettings.Unreadable.self) { try AgentSettings(agent: .claude).adding(helper: helper, to: text) }
     }
+    @Test func removesOnlyACommandThatIsNothingButOurHelper() throws {
+        let text = #"""
+            {
+              "hooks": {
+                "Stop": [
+                  {
+                    "hooks": [
+                      {"type": "command", "command": "make && ~/bin/todo-note hook claude"},
+                      {"type": "command", "command": "/x/todo-note hook claude"},
+                      {"type": "command", "command": "'/a b/it'\\''s/todo-note' hook codex"}
+                    ]
+                  }
+                ]
+              }
+            }
+            """#
+        let result = try AgentSettings(agent: .claude).removing(from: text)
+        #expect(result.contains("make && ~/bin/todo-note hook claude"))
+        #expect(!result.contains("/x/todo-note"))
+        #expect(!result.contains("/a b/"))
+    }
+
+    @Test func aHelperPathWithSpacesAndQuotesIsOursToo() throws {
+        let settings = AgentSettings(agent: .codex)
+        let connected = try settings.adding(helper: #"/Users/me/Todo's "Notes"/todo-note"#, to: "")
+        #expect(settings.isPresent(in: connected))
+        #expect(!settings.isPresent(in: try settings.removing(from: connected)))
+    }
 }
 
-/// The whole connection, in a temporary home folder with a stand-in for the agent's command.
+/// The whole connection, in a temporary home folder. The agents' commands are stand-ins that act like the real ones:
+/// `mcp add` refuses a name that exists in Claude and overwrites it in Codex, `mcp remove` of a missing server fails
+/// in Claude and succeeds in Codex, and each keeps everything else in its file. A file named `fail-add` or
+/// `fail-remove` in the folder makes that command fail.
 @MainActor
 struct ConnectorTests {
-    /// Like the real one: `mcp add` writes the server, and refuses to do it twice.
-    private let standIn = #"""
+    private let claudeCommand = #"""
+        FILE='.claude.json'
         echo "$*" >> "$ARGS"
-        case "$1 $2" in
-          "mcp add") grep -q todo-note "$HOME/$FILE" 2>/dev/null && exit 1
-            printf '[mcp_servers.todo-note]\ncommand = "x"\n' >> "$HOME/$FILE" ;;
-          "mcp remove") grep -q todo-note "$HOME/$FILE" 2>/dev/null || exit 1
-            printf 'kept = true\n' > "$HOME/$FILE" ;;
-        esac
+        echo "${CLAUDE_CONFIG_DIR-unset} ${CODEX_HOME-unset}" > "${ARGS%/*}/env"
+        [ -e "${ARGS%/*}/fail-$2" ] && exit 1
+        /usr/bin/python3 - "$HOME/$FILE" "$@" <<'PY'
+        import json, os, sys
+        path, args = sys.argv[1], sys.argv[2:]
+        text = open(path).read() if os.path.exists(path) else ""
+        data = json.loads(text) if text.strip() else {}
+        servers = data.get("mcpServers", {})
+        if args[1] == "add":
+            if "todo-note" in servers: sys.exit(1)
+            dash = args.index("--")
+            servers["todo-note"] = {"type": "stdio", "command": args[dash + 1], "args": args[dash + 2:]}
+        elif "todo-note" in servers:
+            del servers["todo-note"]
+        else:
+            sys.exit(1)
+        data["mcpServers"] = servers
+        open(path, "w").write(json.dumps(data, indent=2) + "\n")
+        PY
         """#
 
-    private func setUp(_ agent: Agent) throws -> (app: App, connector: Connector) {
+    private let codexCommand = #"""
+        FILE='.codex/config.toml'
+        echo "$*" >> "$ARGS"
+        echo "${CLAUDE_CONFIG_DIR-unset} ${CODEX_HOME-unset}" > "${ARGS%/*}/env"
+        [ -e "${ARGS%/*}/fail-$2" ] && exit 1
+        /usr/bin/python3 - "$HOME/$FILE" "$@" <<'PY'
+        import os, sys
+        path, args = sys.argv[1], sys.argv[2:]
+        heading = "[mcp_servers.todo-note]"
+        lines = open(path).read().splitlines(True) if os.path.exists(path) else []
+        kept, skipping = [], False
+        for line in lines:
+            if line.strip().startswith("["):
+                skipping = line.strip() == heading
+            if not skipping:
+                kept.append(line)
+        text = "".join(kept)
+        if args[1] == "add":
+            dash = args.index("--")
+            if text and not text.endswith("\n"): text += "\n"
+            text += heading + '\ncommand = "' + args[dash + 1] + '"\n'
+        open(path, "w").write(text)
+        PY
+        """#
+
+    private func setUp(_ agent: Agent, helperFolder: String = "helpers") throws -> (app: App, connector: Connector) {
         let app = try App()
-        let file = agent == .claude ? ".claude.json" : ".codex/config.toml"
-        try app.standIn(for: agent, "FILE='\(file)'\n" + standIn)
-        let helper = app.folder.appending(path: "todo-note")
+        try app.standIn(for: agent, agent == .claude ? claudeCommand : codexCommand)
+        let helper = app.folder.appending(path: helperFolder).appending(path: "todo-note")
+        try FileManager.default.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
         _ = FileManager.default.createFile(atPath: helper.path, contents: nil, attributes: [.posixPermissions: 0o755])
         let home = app.folder.appending(path: "home")
         for folder in [".claude", ".codex"] {
             try FileManager.default.createDirectory(at: home.appending(path: folder), withIntermediateDirectories: true)
         }
+        let when = Date(timeIntervalSince1970: 1_800_000_000)
         return (app, Connector(agent: agent, helper: helper.path, searchPath: app.settings.searchPath, home: home,
-                               now: { Date(timeIntervalSince1970: 1_800_000_000) }))
+                               now: { when }))
     }
 
     private func names(in folder: URL) throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
     }
 
-    @Test func connectsClaudeAndDisconnectsIt() async throws {
-        let (app, connector) = try setUp(.claude)
-        try #"{"model": "opus"}"#.write(to: connector.hooksFile, atomically: true, encoding: .utf8)
-        #expect(!connector.isConnected)
-        try await connector.connect()
-        #expect(connector.isConnected)
-        let text = try String(contentsOf: connector.hooksFile, encoding: .utf8)
-        #expect(text.contains("\"model\": \"opus\""))
-        #expect(text.contains("mcp__todo-note__*"))
-        let helper = connector.helper
-        #expect(app.text("args") == """
-            mcp remove --scope user todo-note
-            mcp add --scope user todo-note -- \(helper) mcp claude
-
-            """)
-        let copies = try names(in: connector.home.appending(path: ".claude")).filter { $0.contains(".bak-") }
-        #expect(copies.count == 1)
-        #expect(copies.first?.hasPrefix("settings.json.bak-2027011") == true)
-
-        try FileManager.default.removeItem(at: connector.home.appending(path: ".claude/\(copies[0])"))
-        try await connector.disconnect()
-        #expect(!connector.isConnected)
-        #expect(try String(contentsOf: connector.hooksFile, encoding: .utf8).contains("todo-note") == false)
+    private func copies(in folder: URL) throws -> [String] {
+        try names(in: folder).filter { $0.contains(".bak-") }
     }
 
-    @Test func connectingCodexTwiceKeepsItsToolsAllowed() async throws {
-        let (app, connector) = try setUp(.codex)
-        defer { withExtendedLifetime(app) {} }  // Its folder is deleted with it.
-        try "kept = true\n".write(to: connector.serverFile, atomically: true, encoding: .utf8)
+    private func read(_ file: URL) throws -> String { try String(contentsOf: file, encoding: .utf8) }
+
+    private func write(_ text: String, to file: URL) throws { try text.write(to: file, atomically: true, encoding: .utf8) }
+
+    /// The message of what `work` throws, or nil if it finishes.
+    private func problem(_ work: () async throws -> Void) async -> String? {
+        do { try await work(); return nil } catch { return "\(error)" }
+    }
+
+    @Test func connectsClaudeAndDisconnectsIt() async throws {
+        let (app, connector) = try setUp(.claude)
+        try write(#"{"model": "opus"}"#, to: connector.hooksFile)
+        #expect(connector.state == .notConnected)
         try await connector.connect()
-        for file in try names(in: connector.home.appending(path: ".codex")) where file.contains(".bak-") {
-            try FileManager.default.removeItem(at: connector.home.appending(path: ".codex/\(file)"))
+        #expect(connector.state == .connected)
+        let text = try read(connector.hooksFile)
+        #expect(text.contains("\"model\": \"opus\""))
+        #expect(text.contains("mcp__todo-note__*"))
+        #expect(app.text("args") == "mcp add --scope user todo-note -- \(connector.helper) mcp claude\n")
+        let copy = try #require(try copies(in: connector.home.appending(path: ".claude")).first)
+        #expect(copy.hasPrefix("settings.json.bak-20270115"))
+        #expect(try read(connector.home.appending(path: ".claude/\(copy)")) == #"{"model": "opus"}"#)
+
+        try await connector.disconnect()
+        #expect(connector.state == .notConnected)
+        #expect(try !read(connector.hooksFile).contains("todo-note"))
+        #expect(try !read(connector.serverFile).contains("todo-note"))
+        #expect(app.text("args") == """
+            mcp add --scope user todo-note -- \(connector.helper) mcp claude
+            mcp remove --scope user todo-note
+
+            """)
+    }
+
+    @Test func theCommandsDoNotInheritTheirConfigVariables() async throws {
+        setenv("CLAUDE_CONFIG_DIR", "/elsewhere", 1)
+        setenv("CODEX_HOME", "/elsewhere", 1)
+        defer {
+            unsetenv("CLAUDE_CONFIG_DIR")
+            unsetenv("CODEX_HOME")
         }
+        let (app, connector) = try setUp(.claude)
         try await connector.connect()
-        #expect(try String(contentsOf: connector.serverFile, encoding: .utf8) == """
+        #expect(app.text("env") == "unset unset\n")
+    }
+
+    @Test func connectingCodexTwiceKeepsItsToolsAllowedOnce() async throws {
+        let (app, connector) = try setUp(.codex)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        try write("kept = true\n", to: connector.serverFile)
+        try await connector.connect()
+        try await connector.connect()
+        #expect(try read(connector.serverFile) == """
             kept = true
             [mcp_servers.todo-note]
             default_tools_approval_mode = "approve"
-            command = "x"
+            command = "\(connector.helper)"
 
             """)
-        #expect(connector.isConnected)
+        #expect(connector.state == .connected)
+    }
+
+    @Test func theApprovalGoesUnderTheRealHeadingNotUnderAComment() async throws {
+        let (app, connector) = try setUp(.codex)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        let before = """
+            [mcp_servers.other]
+            command = "y"
+            # Codex writes [mcp_servers.todo-note]
+            """ + "\n"
+        try write(before, to: connector.serverFile)
+        try await connector.connect()
+        #expect(try read(connector.serverFile) == before + """
+            [mcp_servers.todo-note]
+            default_tools_approval_mode = "approve"
+            command = "\(connector.helper)"
+
+            """)
     }
 
     @Test func changesNothingWhenTheSettingsCannotBeRead() async throws {
         let (app, connector) = try setUp(.claude)
-        try "{ broken".write(to: connector.hooksFile, atomically: true, encoding: .utf8)
-        await #expect(throws: Connector.Problem.self) { try await connector.connect() }
-        #expect(try String(contentsOf: connector.hooksFile, encoding: .utf8) == "{ broken")
+        try write("{ broken", to: connector.hooksFile)
+        #expect(await problem { try await connector.connect() } != nil)
+        #expect(try read(connector.hooksFile) == "{ broken")
         #expect(app.text("args") == nil)
         #expect(try names(in: connector.home.appending(path: ".claude")) == ["settings.json"])
     }
 
-    @Test func addsNoHooksWhenTheAgentsCommandFails() async throws {
+    @Test func aServerFileThatCannotBeReadChangesNothing() async throws {
         let (app, connector) = try setUp(.claude)
-        try app.standIn(for: .claude, "exit 1")
-        await #expect(throws: Connector.Problem.self) { try await connector.connect() }
-        #expect(!connector.isConnected)
+        try write(#"{"model": "opus"}"#, to: connector.hooksFile)
+        try write("{ broken", to: connector.serverFile)
+        #expect(connector.state == .notConnected)
+        #expect(await problem { try await connector.connect() } != nil)
+        #expect(await problem { try await connector.disconnect() } != nil)
+        #expect(try read(connector.hooksFile) == #"{"model": "opus"}"#)
+        #expect(try read(connector.serverFile) == "{ broken")
+        #expect(app.text("args") == nil)
+        #expect(try copies(in: connector.home).isEmpty)
+        #expect(try copies(in: connector.home.appending(path: ".claude")).isEmpty)
+    }
+
+    @Test func aLinkToAMissingFileIsRefusedBeforeAnyChange() async throws {
+        let (app, connector) = try setUp(.claude)
+        let target = connector.home.appending(path: "missing.json")
+        try FileManager.default.createSymbolicLink(at: connector.hooksFile, withDestinationURL: target)
+        let message = await problem { try await connector.connect() }
+        #expect(message?.contains("does not exist") == true)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: connector.hooksFile.path) == target.path)
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+        #expect(app.text("args") == nil)
+        #expect(try copies(in: connector.home.appending(path: ".claude")).isEmpty)
     }
 
     @Test func keepsALinkedSettingsFileAndItsPermissions() async throws {
         let (app, connector) = try setUp(.claude)
-        defer { withExtendedLifetime(app) {} }
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
         let real = connector.home.appending(path: "dotfiles.json")
         _ = FileManager.default.createFile(atPath: real.path, contents: Data("{}".utf8), attributes: [.posixPermissions: 0o640])
         try FileManager.default.createSymbolicLink(at: connector.hooksFile, withDestinationURL: real)
         try await connector.connect()
-        #expect(try String(contentsOf: real, encoding: .utf8).contains("hook claude"))
+        #expect(try read(real).contains("hook claude"))
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: connector.hooksFile.path) == real.path)
         #expect(try FileManager.default.attributesOfItem(atPath: real.path)[.posixPermissions] as? Int == 0o640)
     }
 
-    @Test func saysExactlyWhatItWillChange() throws {
+    @Test func theCopiesHoldWhatWasThereAndTwoChangesInOneSecondDoNotCollide() async throws {
+        let (app, connector) = try setUp(.claude)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        try write(#"{"model": "opus"}"#, to: connector.hooksFile)
+        try write(#"{"numStartups": 3}"#, to: connector.serverFile)
+        try await connector.connect()
+        try await connector.disconnect()
+        let hookCopies = try copies(in: connector.home.appending(path: ".claude"))
+        let serverCopies = try copies(in: connector.home)
+        #expect(hookCopies.count == 2)
+        #expect(serverCopies.count == 2)
+        let first = try #require(hookCopies.first { !$0.hasSuffix("-2") })
+        let second = try #require(hookCopies.first { $0.hasSuffix("-2") })
+        #expect(try read(connector.home.appending(path: ".claude/\(first)")) == #"{"model": "opus"}"#)
+        #expect(try read(connector.home.appending(path: ".claude/\(second)")).contains("mcp__todo-note__*"))
+        let serverFirst = try #require(serverCopies.first { !$0.hasSuffix("-2") })
+        #expect(try read(connector.home.appending(path: serverFirst)) == #"{"numStartups": 3}"#)
+    }
+
+    @Test func aHelperPathWithSpacesAndQuotesIsConnectedAndDisconnected() async throws {
+        let (app, connector) = try setUp(.codex, helperFolder: #"Todo's "Notes" copy"#)
+        try await connector.connect()
+        #expect(connector.state == .connected)
+        // The file is JSON, so the quotes in the path are escaped in its text: compare the decoded command.
+        let file = try JSONSerialization.jsonObject(with: Data(read(connector.hooksFile).utf8)) as? [String: Any]
+        let groups = (file?["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]]
+        let commands = groups?.flatMap { $0["hooks"] as? [[String: Any]] ?? [] }.compactMap { $0["command"] as? String }
+        #expect(commands?.contains(shellQuoted(connector.helper) + " hook codex") == true)
+        #expect(app.text("args")?.contains(connector.helper) == true)
+        try await connector.disconnect()
+        #expect(connector.state == .notConnected)
+        #expect(try !read(connector.hooksFile).contains("todo-note"))
+    }
+
+    @Test func disconnectRunsRemoveOnlyWhenThereIsAServer() async throws {
+        let (app, connector) = try setUp(.claude)
+        try write(try AgentSettings(agent: .claude).adding(helper: connector.helper, to: "{}"), to: connector.hooksFile)
+        #expect(connector.state == .partly)
+        try await connector.disconnect()
+        #expect(app.text("args") == nil)
+        #expect(connector.state == .notConnected)
+        #expect(try !read(connector.hooksFile).contains("todo-note"))
+    }
+
+    @Test func disconnectWhoseRemoveFailsStillTakesTheHooksOutAndSaysWhy() async throws {
+        let (app, connector) = try setUp(.claude)
+        try await connector.connect()
+        try Data().write(to: app.folder.appending(path: "fail-remove"))
+        let message = await problem { try await connector.disconnect() }
+        #expect(message?.contains(".claude.json") == true)
+        #expect(message?.contains("exit code 1") == true)
+        #expect(try !read(connector.hooksFile).contains("todo-note"))
+        #expect(connector.state == .partly)
+    }
+
+    @Test func disconnectWithoutTheCommandStillTakesTheHooksOut() async throws {
+        let (app, connector) = try setUp(.claude)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        try await connector.connect()
+        let withoutCommand = Connector(agent: .claude, helper: connector.helper, searchPath: "/nowhere",
+                                       home: connector.home, now: connector.now)
+        let message = await problem { try await withoutCommand.disconnect() }
+        #expect(message?.contains("wasn't found") == true)
+        #expect(message?.contains(".claude.json") == true)
+        #expect(try !read(connector.hooksFile).contains("todo-note"))
+        #expect(withoutCommand.state == .partly)
+    }
+
+    @Test func aSecondConnectThatFailsAtAddIsPartlyConnectedAndDisconnectCleansUp() async throws {
+        let (app, connector) = try setUp(.claude)
+        try await connector.connect()
+        try Data().write(to: app.folder.appending(path: "fail-add"))
+        let message = await problem { try await connector.connect() }
+        #expect(connector.state == .partly)
+        #expect(message?.contains("Connect") == true)
+        #expect(message?.contains("Disconnect") == true)
+        #expect(message?.contains(".bak-") == true)
+        #expect(message?.contains("exit code 1") == true)
+
+        try FileManager.default.removeItem(at: app.folder.appending(path: "fail-add"))
+        try await connector.disconnect()
+        #expect(connector.state == .notConnected)
+        #expect(try !read(connector.hooksFile).contains("todo-note"))
+        #expect(try !read(connector.serverFile).contains("todo-note"))
+    }
+
+    @Test func aCodexAddThatWritesNothingFailsAndLeavesTheFileAlone() async throws {
         let (app, connector) = try setUp(.codex)
-        defer { withExtendedLifetime(app) {} }
-        let text = connector.connectingChanges.joined(separator: "\n")
-        #expect(text.contains("codex mcp add todo-note -- \(connector.helper) mcp codex"))
-        #expect(text.contains("~/.codex/hooks.json"))
-        #expect(text.contains("~/.codex/config.toml"))
+        try app.standIn(for: .codex, #"echo "$*" >> "$ARGS""#)
+        try write("kept = true\n", to: connector.serverFile)
+        let message = await problem { try await connector.connect() }
+        #expect(message?.contains("config.toml") == true)
+        #expect(message?.contains("Disconnect") == true)
+        #expect(connector.state == .notConnected)
+        #expect(try read(connector.serverFile) == "kept = true\n")
+        #expect(!FileManager.default.fileExists(atPath: connector.hooksFile.path))
+    }
+
+    @Test func theChangesListedAreTheChangesMade() throws {
+        let (app, connector) = try setUp(.codex)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        let without = connector.connectingChanges.joined(separator: "\n")
+        #expect(!without.contains("mcp remove"))
+        #expect(without.contains("codex mcp add todo-note -- \(connector.helper) mcp codex"))
+        #expect(without.contains("~/.codex/hooks.json"))
+        #expect(without.contains("~/.codex/config.toml"))
+        #expect(!connector.disconnectingChanges.contains("Run: codex mcp remove todo-note"))
+
+        try write("[mcp_servers.todo-note]\ncommand = \"x\"\n", to: connector.serverFile)
+        let changes = connector.connectingChanges
+        let remove = try #require(changes.firstIndex(of: "Run: codex mcp remove todo-note"))
+        let add = try #require(changes.firstIndex { $0.hasPrefix("Run: codex mcp add") })
+        #expect(remove < add)
+        #expect(connector.disconnectingChanges.contains("Run: codex mcp remove todo-note"))
     }
 }
