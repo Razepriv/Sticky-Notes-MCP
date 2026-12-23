@@ -13,8 +13,10 @@ struct Command: Equatable, Sendable {
     var environment: [String: String] = [:]
 
     /// Runs the program and returns what it printed. Throws if it fails, takes longer than `limit`,
-    /// or the task is cancelled. In the last two cases it is stopped first, with everything it started.
+    /// or the task is cancelled. In the last two cases everything the program started is stopped first,
+    /// and the throw comes only once none of it is left.
     func run(limit: TimeInterval) async throws -> String {
+        try Task.checkCancellation()
         // A file, not a pipe: something the program leaves running could keep a pipe open for ever.
         let output = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString).txt")
         guard FileManager.default.createFile(atPath: output.path, contents: nil, attributes: [.posixPermissions: 0o600])
@@ -31,10 +33,17 @@ struct Command: Equatable, Sendable {
         process.standardOutput = try FileHandle(forWritingTo: output)
         process.standardError = FileHandle.nullDevice
 
+        let stopping = DispatchGroup()
         let wasStopped = Mutex(false)
         let stop: @Sendable () -> Void = {
-            wasStopped.withLock { $0 = true }
-            Self.stop(process)
+            // Only a running program has a group to stop. The group is entered under the same lock that
+            // marks the run as stopped, so a run that reads `wasStopped` also waits for the stopping.
+            wasStopped.withLock { stopped in
+                guard !stopped, process.isRunning else { return }
+                stopped = true
+                let group = process.processIdentifier
+                DispatchQueue.global().async(group: stopping) { Self.stopGroup(group) }
+            }
         }
         let status = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (done: CheckedContinuation<Int32, any Error>) in
@@ -47,26 +56,38 @@ struct Command: Equatable, Sendable {
                     return
                 }
                 if Task.isCancelled { stop() }
-                DispatchQueue.global().asyncAfter(deadline: .now() + limit) { if process.isRunning { stop() } }
+                DispatchQueue.global().asyncAfter(deadline: .now() + limit) { stop() }
             }
         } onCancel: {
             stop()
         }
-        if wasStopped.withLock({ $0 }) { throw Failure(description: "stopped") }
+        if wasStopped.withLock({ $0 }) {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                stopping.notify(queue: .global()) { done.resume() }
+            }
+            throw Failure(description: "stopped")
+        }
         guard status == 0 else { throw Failure(description: "exit code \(status)") }
         return String(decoding: try Data(contentsOf: output), as: UTF8.self)
     }
 
-    /// Asks the program and its children to stop, and insists after 3 seconds.
-    private static func stop(_ process: Process) {
-        guard process.isRunning else { return }
-        let id = process.processIdentifier
-        signal(id, SIGTERM)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 3) { if process.isRunning { signal(id, SIGKILL) } }
+    /// Stops every process in the group: a polite stop first, then a kill if any is still there after 3 seconds.
+    /// Returns once the group is empty. Foundation makes each program the leader of its own group, so the
+    /// program's ID is the group's ID. A negative ID signals the group; `kill` never gets 0 or less here.
+    private static func stopGroup(_ group: pid_t) {
+        kill(-group, SIGTERM)
+        if waitForGroup(group, seconds: 3) { return }
+        kill(-group, SIGKILL)
+        _ = waitForGroup(group, seconds: 5)
     }
 
-    private static func signal(_ id: pid_t, _ signal: Int32) {
-        // Foundation starts each program in its own process group. Without one, only the program is signalled.
-        if getpgid(id) == id { kill(-id, signal) } else { kill(id, signal) }
+    /// Polls every 50 ms. Any answer but 0 from `kill` means nobody is left, including EPERM for zombies on macOS.
+    private static func waitForGroup(_ group: pid_t, seconds: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while kill(-group, 0) == 0 {
+            if Date() >= deadline { return false }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        return true
     }
 }
