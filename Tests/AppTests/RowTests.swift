@@ -39,4 +39,81 @@ struct RowTests {
         try app.hook("UserPromptSubmit", ["prompt": "Fix the login"])
         #expect(try app.add(.review, "Named").origin == "Claude, tmp: Fix the login")
     }
+
+    @Test func theArrowAppearsForEachKindOfExtraDetail() throws {
+        let app = try App()
+        _ = try app.store.add(Draft(kind: .todo, title: "Details", details: "More"), agent: .claude, folder: "/private/tmp")
+        _ = try app.store.add(Draft(kind: .todo, title: "Prompt", prompt: "Do it"), agent: .claude, folder: "/private/tmp")
+        _ = try app.add(.question, "Question", question: "OK?", chat: codexChat)
+        try app.hook("PermissionRequest", ["tool_name": "Bash"])
+        app.wait(6)
+        try app.hook("Notification", ["notification_type": "permission_prompt"])
+        app.wait(1)
+        let items = app.model.items
+        #expect(items.first { $0.title == "Details" }?.hasMore == true)
+        #expect(items.first { $0.title == "Prompt" }?.hasMore == true)
+        #expect(items.first { $0.title == "Question" }?.hasMore == true)
+        #expect(items.first { $0.kind == .permission }?.hasMore == true)
+    }
+
+    @Test func theRowLabelOfAToDoSaysWhatItIsAndWhetherItIsApproved() throws {
+        let app = try App()
+        let item = try app.add(.todo, "Buy milk", chat: nil)
+        #expect(app.model.rowLabel(item) == "Buy milk. Claude, to do")
+        #expect(app.model.boxLabel(item) == "Approve Buy milk")
+        app.model.approve(item)
+        #expect(app.model.rowLabel(item) == "Approved. Buy milk. Claude, to do")
+        #expect(app.model.boxLabel(item) == "Undo approving Buy milk")
+        app.model.undo(item)
+        #expect(app.model.rowLabel(item) == "Buy milk. Claude, to do")
+        #expect(app.model.boxLabel(item) == "Approve Buy milk")
+    }
+
+    @Test func theRowLabelOfAQuestionLeavesItsTextOutWhileTheToggleIsOff() throws {
+        let app = try App()
+        let item = try app.add(.question, "Send it", question: "Shall I send it?")
+        #expect(app.model.rowLabel(item) == "Send it. Claude, needs your yes")
+        #expect(app.model.boxLabel(item) == "Approve Send it")
+        app.model.approve(item)
+        #expect(app.model.rowLabel(item) == "Approved. Send it. Claude, needs your yes")
+        #expect(app.model.boxLabel(item) == "Undo approving Send it")
+        app.model.undo(item)
+        #expect(app.model.rowLabel(item) == "Send it. Claude, needs your yes")
+        #expect(app.model.boxLabel(item) == "Approve Send it")
+    }
+
+    @Test func theRowLabelOfAQuestionReadsItsTextWhileTheToggleIsOn() throws {
+        let app = try App()
+        app.settings.continuesAfterApprove = true
+        let item = try app.add(.question, "Send it", question: "Shall I send it?")
+        #expect(app.model.rowLabel(item) == "Send it. Shall I send it? Claude, needs your yes")
+        #expect(app.model.boxLabel(item) == "Approve Send it, and tell Claude to go ahead")
+        app.model.approve(item)
+        #expect(app.model.rowLabel(item) == "Approved. Send it. Shall I send it? Claude, needs your yes")
+        #expect(app.model.boxLabel(item) == "Undo approving Send it")
+        app.model.undo(item)
+        #expect(app.model.rowLabel(item) == "Send it. Shall I send it? Claude, needs your yes")
+        #expect(app.model.boxLabel(item) == "Approve Send it, and tell Claude to go ahead")
+    }
+
+    @Test func aQuestionThatIsTheTitleIsNotReadTwice() throws {
+        let app = try App()
+        app.settings.continuesAfterApprove = true
+        let item = try app.add(.question, "Send it", question: "Send it")
+        #expect(app.model.rowLabel(item) == "Send it. Claude, needs your yes")
+        #expect(app.model.boxLabel(item) == "Approve Send it, and tell Claude to go ahead")
+        app.model.approve(item)
+        #expect(app.model.rowLabel(item) == "Approved. Send it. Claude, needs your yes")
+        #expect(app.model.boxLabel(item) == "Undo approving Send it")
+        app.model.undo(item)
+        #expect(app.model.rowLabel(item) == "Send it. Claude, needs your yes")
+    }
+
+    @Test func aQuestionThatOnlyDiffersInItsSpacesIsNotReadTwice() throws {
+        let app = try App()
+        app.settings.continuesAfterApprove = true
+        let item = try app.add(.question, "Send it", question: "Send it ")
+        #expect(app.model.rowLabel(item) == "Send it. Claude, needs your yes")
+        #expect(item.extraQuestion == nil)
+    }
 }

@@ -9,7 +9,7 @@ struct DetailView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(verbatim: item.title).font(Style.font(14)).fixedSize(horizontal: false, vertical: true)
-            if let question = item.question, question != item.title {
+            if let question = item.extraQuestion {
                 Text(verbatim: question).fixedSize(horizontal: false, vertical: true)
             }
             if let details = item.details { block(details) }
@@ -21,8 +21,7 @@ struct DetailView: View {
                 }
             }
             if let link = item.link {
-                Text(verbatim: link).font(Style.font(11)).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                block(link, size: 11)
                 Button(link.hasPrefix("/") ? "Show file" : "Open link") { model.openLink(item) }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -37,6 +36,8 @@ struct DetailView: View {
                 Spacer()
                 if item.kind == .permission {
                     Button("Dismiss") { model.dismiss(item) }.help("Takes this off the note without answering it")
+                } else if model.approvals[item.id] != nil {
+                    Button("Undo") { model.undo(item) }
                 } else if item.state == .open {
                     Button("Approve") { model.approve(item) }
                 }
@@ -52,20 +53,21 @@ struct DetailView: View {
     }
 
     /// Long text scrolls. Short text takes only the room it needs.
-    private func block(_ text: String, title: String? = nil) -> some View {
+    private func block(_ text: String, title: String? = nil, size: CGFloat = 12) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             if let title { Text(verbatim: title).font(Style.font(11)).foregroundStyle(Style.faded) }
             ViewThatFits(in: .vertical) {
-                plain(text)
-                ScrollView { plain(text) }
+                plain(text, size: size)
+                ScrollView { plain(text, size: size) }.scrollIndicatorsFlash(onAppear: true)
             }
-            .frame(maxHeight: 180)
+            .frame(maxHeight: 172)
             .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func plain(_ text: String) -> some View {
-        Text(verbatim: text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+    private func plain(_ text: String, size: CGFloat) -> some View {
+        Text(verbatim: text).font(Style.font(size)).textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

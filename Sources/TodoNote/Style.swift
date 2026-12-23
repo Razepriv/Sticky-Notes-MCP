@@ -33,6 +33,13 @@ extension Item {
         }
     }
 
+    /// The question, if it says more than the title. Spaces at its ends do not count.
+    var extraQuestion: String? {
+        guard let question else { return nil }
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed == title ? nil : trimmed
+    }
+
     /// The agent and chat, for example "Claude, Landing page".
     var origin: String { [agent.name, chatName].compactMap(\.self).joined(separator: ", ") }
 
@@ -50,5 +57,21 @@ struct PaperButton: ButtonStyle {
             .background(configuration.isPressed ? Style.border : Style.bar)
             .border(Style.faded)
             .contentShape(Rectangle())
+    }
+}
+
+extension NoteModel {
+    /// What VoiceOver reads for a row. A question that approving sends is read too, word for word.
+    func rowLabel(_ item: Item) -> String {
+        var label = "\(item.title)."
+        if willContinue(item), let question = item.extraQuestion { label += " \(question)" }
+        label += " \(item.origin), \(item.status)"
+        return approvals[item.id] == nil ? label : "Approved. \(label)"
+    }
+
+    /// The box is an undo once the item is approved.
+    func boxLabel(_ item: Item) -> String {
+        if approvals[item.id] != nil { return "Undo approving \(item.title)" }
+        return willContinue(item) ? "Approve \(item.title), and tell \(item.agent.name) to go ahead" : "Approve \(item.title)"
     }
 }

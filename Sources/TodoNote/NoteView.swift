@@ -7,8 +7,6 @@ struct NoteView: View {
     var isAttached: Bool { model.settings.place == .menuBar }
     var onResize: (CGSize) -> Void = { _ in }
 
-    private static let longList = 12
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
@@ -38,8 +36,10 @@ struct NoteView: View {
         .overlay { if !isAttached { DragHandle { model.settings.isRolledUp.toggle() } } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Todo Note, \(model.waitingCount) waiting")
-        .accessibilityAction(named: model.settings.isRolledUp ? "Unroll" : "Roll up") {
-            if !isAttached { model.settings.isRolledUp.toggle() }
+        .accessibilityActions {
+            if !isAttached {
+                Button(model.settings.isRolledUp ? "Unroll" : "Roll up") { model.settings.isRolledUp.toggle() }
+            }
         }
     }
 
@@ -47,10 +47,13 @@ struct NoteView: View {
         VStack(alignment: .leading, spacing: 0) {
             if model.items.isEmpty {
                 Text(verbatim: "Nothing waiting.").foregroundStyle(Style.faded).padding(.vertical, 5)
-            } else if model.shownItems.count > Self.longList {
-                ScrollView { rows }.frame(height: 480)
             } else {
-                rows
+                ViewThatFits(in: .vertical) {
+                    rows
+                    ScrollView { rows }
+                }
+                .frame(maxHeight: 560)
+                .fixedSize(horizontal: false, vertical: true)
             }
             if model.items.count > NoteModel.shortList {
                 Button(model.isExpanded ? "Show less" : "+\(model.hiddenCount) more") { model.isExpanded.toggle() }
@@ -91,7 +94,7 @@ struct ItemRow: View {
             box
             Button { model.open(item) } label: { text }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: "\(item.title). \(item.origin), \(item.status)"))
+                .accessibilityLabel(Text(verbatim: model.rowLabel(item)))
                 .accessibilityHint(item.kind == .todo ? "Shows details" : "Opens the chat")
             if isApproved {
                 Button("Undo") { model.undo(item) }.buttonStyle(PaperButton()).accessibilityLabel(Text(verbatim: "Undo approving \(item.title)"))
@@ -118,9 +121,8 @@ struct ItemRow: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 2)
-            .help(model.willContinue(item) ? "Approve, and tell \(item.agent.name) to go ahead" : "Approve")
-            .accessibilityLabel(Text(verbatim: model.willContinue(item)
-                ? "Approve \(item.title), and tell \(item.agent.name) to go ahead" : "Approve \(item.title)"))
+            .help(isApproved ? "Undo" : model.willContinue(item) ? "Approve, and tell \(item.agent.name) to go ahead" : "Approve")
+            .accessibilityLabel(Text(verbatim: model.boxLabel(item)))
         } else {
             Color.clear.frame(width: 15, height: 15)
         }
@@ -128,16 +130,16 @@ struct ItemRow: View {
 
     private var text: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: item.title).strikethrough(isApproved).lineLimit(3)
+            Text(verbatim: item.title).strikethrough(isApproved).lineLimit(model.willContinue(item) ? nil : 3)
             // Approving sends this to the agent, so it is shown word for word.
-            if model.willContinue(item), let question = item.question, question != item.title {
+            if model.willContinue(item), let question = item.extraQuestion {
                 Text(verbatim: question).font(Style.font(11))
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: "\(item.agent.name), \(item.status)")
                 // The Claude app cannot be sent to an exact chat, so its name has to be readable here.
                 if item.kind != .todo, let chatName = item.chatName {
-                    Text(verbatim: chatName).lineLimit(1).truncationMode(.tail)
+                    Text(verbatim: chatName).lineLimit(1).truncationMode(.tail).help(Text(verbatim: chatName))
                 }
             }
             .font(Style.font(11))
