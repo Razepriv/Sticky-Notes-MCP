@@ -42,3 +42,28 @@ The final review questioned how the note reacts to denials, interruptions, and s
 | You send a prompt in a chat that has a name | `UserPromptSubmit` with the name in `session_title` |
 
 Codex documents the same `Interrupt` event. Its subagents also use the main chat's `session_id`. Neither has been seen in a real Codex chat yet.
+
+## Second trial, after the final review
+
+The release build was tried again with real Claude chats, run the way the desktop app runs them, while watching what the note would show.
+
+| Situation | The note |
+|---|---|
+| A request is denied after 9 seconds | Shows "Allow Bash?" after about 6 seconds, and clears it at the denial |
+| A slow command is approved after 2 seconds | Shows nothing |
+| Claude asks in its question dialog | Shows the question, and clears it after the answer |
+| A background subagent asks for permission after the turn ended | Shows the request, and clears it when the command finishes |
+| A background subagent reports back while a question is open | Keeps the question |
+| The user replies | Clears the question or review |
+
+Codex, again with the stand-in model, had its item linked and cleared. No errors were logged.
+
+## For part 2
+
+- **Still to test:** the Codex link, continuing a chat that is open in its app, the ChatGPT desktop app, and a real Codex chat with a denial and a subagent.
+- **Approving safely:** changing an item's state must say from which state, and whether it worked. Otherwise an item you answered in the chat during the 5-second undo could still be continued. Undo must apply the one-per-chat rule again.
+- **Finishing a continued run:** closing the question and adding the review belong in one transaction. If the agent added its own review, no second one is needed.
+- **Noticing changes:** the app needs `PRAGMA data_version` from `TodoCore`, and a timer, because a Codex request appears without a change to the database.
+- **Requests that never end:** if a chat is closed for good while a request waits, no event clears it. The app needs a way to dismiss it.
+- **A review you approve during a long turn** is followed by a second one when the turn ends.
+- **Connecting:** test the exact command the app writes, because a wrong one exits with code 64.

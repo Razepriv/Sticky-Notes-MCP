@@ -118,7 +118,7 @@ Both [Claude Code](https://code.claude.com/docs/en/hooks.md) and [Codex](https:/
 | `UserPromptSubmit`, from you | Clears the chat's `question` or `review`, and any `permission` item that did not come from a subagent, because you are back in that chat. Records when the turn started and the chat's name. |
 | `UserPromptSubmit`, automatic | Changes nothing on the note. If no turn is in progress, records its start. |
 | `PermissionRequest` | Adds a `permission` item naming the tool. For Claude's own dialogs it says what is asked: the question itself for `AskUserQuestion`, and "Review the plan" for `ExitPlanMode`. |
-| `Notification` of type `permission_prompt` (Claude only) | Shows the chat's requests that have been waiting for at least 5 seconds. |
+| `Notification` of type `permission_prompt` (Claude only) | Shows the chat's requests that have been waiting for at least 5 seconds. If its message names the tool of one of them, only that one. |
 | `PostToolUse`, `PostToolUseFailure` (Claude only) | Clears the `permission` item for the same tool and subagent. |
 | `PostToolUse`, `add_item` only | Also attaches the chat ID to the new item (see below). |
 | `Stop` | Clears any `permission` item. If the turn took 2 minutes or more and the chat has no open `question` or `review`, adds a `review` item titled with the first line of its last message that has text. |
@@ -254,7 +254,7 @@ If a settings file cannot be read as valid JSON, the app changes nothing and say
 
 - A prompt from a schedule or `/loop` looks exactly like one you typed, so it clears the chat's question or review.
 - No event says that you granted a request. If you take longer than the delay to approve a slow command, its item stays until the command finishes. In Codex this also happens when you approve it immediately.
-- Two requests for the same tool by the same agent at once count as one.
+- Two requests for the same tool by the same agent at once count as one, which has been waiting since the first.
 
 ## Test before building
 
