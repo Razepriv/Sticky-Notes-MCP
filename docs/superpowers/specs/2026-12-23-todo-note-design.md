@@ -68,18 +68,21 @@ Database: `~/Library/Application Support/TodoNote/items.sqlite`, in WAL mode so 
 | `kind` | `permission`, `question`, `review`, or `todo` |
 | `agent` | `claude` or `codex` |
 | `chat_id` | Empty until the chat is known |
-| `folder` | Shown in the dialog |
+| `folder` | Shown in the dialog. Up to 1,024 bytes, without a slash at the end |
 | `title` | Up to 80 characters |
 | `question` | Up to 300 characters |
 | `details` | Up to 4,000 characters |
 | `prompt` | Up to 8,000 characters |
-| `link` | A file path or an `https` address |
+| `link` | An absolute file path or an `https` address, up to 2,000 characters. Anything else is left out, and the agent is told. |
+| `tool_name`, `subagent_id`, `visible_at` | Only for `permission` items: the tool asked for, the subagent that asked, and when the item may appear |
 | `source` | `tool` or `hook` |
 | `marker` | A short status such as "Couldn't continue" |
 | `state` | `open`, `continuing`, `approved`, or `cleared` |
 | `created_at`, `updated_at`, `closed_at` | |
 
-Text over the limit is shortened with an ellipsis and never rejected. Closed items are deleted after 30 days.
+Text over the limit is shortened with an ellipsis and never rejected. Control characters and characters that change the text direction are removed first, and a limit also allows at most 16 bytes per character. A title with nothing left to show is an error for the agent.
+
+Closed items are deleted after 30 days, and so are chats with no items and no events for 30 days. The database's `user_version` is 1, so later versions can tell what to upgrade.
 
 ### Chats
 
@@ -87,7 +90,7 @@ One row per agent and chat ID: `chat_name` (shown on the note and in the dialog)
 
 ### Rules
 
-1. **One status item per chat.** `question` and `review` share one slot per chat, and a newer one replaces the older one. A `permission` item has its own slot. While it is showing, it covers the chat's other status item, which comes back once the request is answered.
+1. **One status item per chat.** `question` and `review` share one slot per chat, and a newer one replaces the older one. Permission requests are kept separately, one per tool and subagent. The oldest one that is showing covers the chat's other status items, which come back once it is answered.
 2. **To-dos are separate.** A chat can have several. Adding one with the same title updates the existing one.
 3. **Order.** `permission`, then `question`, `review`, and `todo`. Oldest first within each group.
 4. **Six visible.** The rest sit behind "+N more," which expands the note.
@@ -102,6 +105,8 @@ The helper offers two tools.
 
 **`list_items`** takes `folder` and an optional `state`. It returns the ID, kind, title, and state of that folder's items. An agent uses it to see what you approved.
 
+The server opens the database for each call, so a chat that has been open for days uses the new file if the app had to replace a damaged one. If it cannot be opened, the agent gets a clear error.
+
 The server's instructions tell agents to add an item when they finish work that needs checking, are blocked on an answer, or find a follow-up task for the user. They also say not to add items for quick replies. The first 512 characters must make sense alone, because [Codex recommends it](https://learn.chatgpt.com/docs/extend/mcp.md).
 
 ### Hooks
@@ -110,17 +115,23 @@ Both [Claude Code](https://code.claude.com/docs/en/hooks.md) and [Codex](https:/
 
 | Event | What the helper does |
 |---|---|
-| `UserPromptSubmit` | Clears the chat's status item, because you are back in that chat. Records when the turn started. |
-| `PermissionRequest` | Adds a `permission` item naming the tool. |
-| `PostToolUse`, any tool | Clears the chat's `permission` item. |
+| `UserPromptSubmit`, from you | Clears the chat's `question` or `review`, and any `permission` item that did not come from a subagent, because you are back in that chat. Records when the turn started and the chat's name. |
+| `UserPromptSubmit`, automatic | Changes nothing on the note. If no turn is in progress, records its start. |
+| `PermissionRequest` | Adds a `permission` item naming the tool. For Claude's own dialogs it says what is asked: the question itself for `AskUserQuestion`, and "Review the plan" for `ExitPlanMode`. |
+| `Notification` of type `permission_prompt` (Claude only) | Shows the chat's requests that have been waiting for at least 5 seconds. |
+| `PostToolUse`, `PostToolUseFailure` (Claude only) | Clears the `permission` item for the same tool and subagent. |
 | `PostToolUse`, `add_item` only | Also attaches the chat ID to the new item (see below). |
-| `Stop` | Clears any `permission` item. If the turn took 2 minutes or more and the chat has no open `question` or `review`, adds a `review` item titled with the first line of its last message. |
+| `Stop` | Clears any `permission` item. If the turn took 2 minutes or more and the chat has no open `question` or `review`, adds a `review` item titled with the first line of its last message that has text. |
+| `Stop` while a subagent or workflow is still running (Claude only) | Clears only `permission` items that did not come from a subagent. The turn goes on until the last one has reported back. |
+| `Interrupt` | Clears any `permission` item and forgets the turn. This is sent when you stop the agent, or deny a request in a way that ends its turn. |
 
-Permission items appear only after 10 seconds, so ones you answer immediately never flash up.
+**Automatic prompts.** Claude Code also sends `UserPromptSubmit` when a background subagent reports back or another session sends a message. No field says so, but these prompts begin with `<task-notification`, `<agent-message`, `<cross-session-message`, or "Another Claude session sent a message:".
+
+**When a permission item appears.** Claude sends the `Notification` only when a request has been waiting for about 6 seconds, so ones you answer immediately never flash up. Codex has no such event, so its items appear after 10 seconds.
 
 To-dos are never cleared by hooks. Only you close them.
 
-Hooks ignore a chat whose item is `continuing`. The app started that run and records its result itself.
+While a chat's item is `continuing`, its hooks only attach new items. The app started that run and records its result itself.
 
 Hooks must never get in an agent's way. The helper always exits with success, prints nothing, stops after 2 seconds, and writes problems to `~/Library/Logs/TodoNote/helper.log`. The log holds event names and errors, not message text.
 
@@ -134,8 +145,8 @@ An MCP server is not reliably told which chat called it. Codex does not document
 
 ### Chat names
 
-- **Claude Code:** the latest `customTitle` in the session's transcript file. This format is not documented, so it may change.
-- **Fallback, and Codex:** the folder name plus the first 40 characters of the latest prompt.
+- **Claude Code:** `session_title`, which it sends with each prompt when the chat has a name. For other events, the latest `customTitle` in the session's transcript file. That format is not documented, so it may change.
+- **Fallback, and Codex:** the folder name plus the first 40 characters of your latest prompt.
 
 ## The note
 
@@ -143,7 +154,7 @@ An MCP server is not reliably told which chat called it. Codex does not document
 
 Based on the approved sketch: body `#FEF49C`, top bar `#F7E15A`, border `#C9B53A`, text `#412402`, Geneva 13 with the system font as fallback. It is 240 points wide and grows with its content. It looks the same in light and dark mode.
 
-Each row has an approve box (except `permission` items, see Approve), the title, and a smaller line with the agent, the chat name, and the status ("needs your yes," "needs permission," "ready to review," or "to do"). An arrow appears when there is more to show. An empty note says "Nothing waiting."
+Each row has an approve box (except `permission` items, see Approve), the title, and a smaller line with the agent, the chat name, and the status ("needs your yes," "needs permission," "needs your answer" for a question dialog, "ready to review," or "to do"). An arrow appears when there is more to show. An empty note says "Nothing waiting."
 
 ### Actions
 
@@ -216,6 +227,8 @@ For `review` and `todo` items, and questions with no known chat, Approve works t
 5. It adds its hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, leaving everything else in place.
 6. It lets the agent use Todo Note's own two tools without asking each time. Otherwise every new item would trigger a permission pop-up. No other permission changes.
 
+The hooks to add are every event in the [Hooks](#hooks) table. Codex stops an `Interrupt` hook after 1 second unless it is given more, so that one gets a timeout of 3 seconds.
+
 If a settings file cannot be read as valid JSON, the app changes nothing and says so. Disconnect removes only Todo Note's own entries. Codex asks you to review new hooks with `/hooks`, so the app reminds you to do that.
 
 ## Privacy and safety
@@ -232,10 +245,16 @@ If a settings file cannot be read as valid JSON, the app changes nothing and say
 | Problem | What happens |
 |---|---|
 | Database is busy | The helper retries for up to 1 second, then logs it. A tool call returns a clear error to the agent. |
-| Database is damaged | The app renames it, starts a new one, and shows a notice. |
+| Database is damaged | The app renames it, starts a new one, and shows a notice. Helpers use the new one from their next call. |
 | Agent app is not installed | The click shows "Codex isn't installed" or "Claude isn't installed." |
 | `claude` or `codex` has moved | Continue fails as described above; Connect agents finds it again. |
 | Hook format changes | Unknown fields are ignored. Missing required fields are logged and the event is skipped. |
+
+### Known limits
+
+- A prompt from a schedule or `/loop` looks exactly like one you typed, so it clears the chat's question or review.
+- No event says that you granted a request. If you take longer than the delay to approve a slow command, its item stays until the command finishes. In Codex this also happens when you approve it immediately.
+- Two requests for the same tool by the same agent at once count as one.
 
 ## Test before building
 

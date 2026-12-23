@@ -25,3 +25,20 @@ The release build of `todo-note` ran with temporary settings and a temporary not
 | Errors in the helper's log | None | None |
 
 The instructions given to agents did not need any changes.
+
+## What Claude Code sends when things don't go smoothly
+
+The final review questioned how the note reacts to denials, interruptions, and subagents. These were recorded with Claude Code 2.1.356, run the way the desktop app runs it.
+
+| Situation | Events, in order |
+|---|---|
+| You deny a request, which ends the turn | `PermissionRequest`, `Notification` after 6 seconds, `Interrupt` (`permission_denied`). No `Stop`. |
+| You deny a request and Claude carries on | `PermissionRequest`, `Notification`, `Stop` |
+| You approve a command that then fails | `PermissionRequest`, `Notification`, `PostToolUseFailure`, `Stop`. No `PostToolUse`. |
+| You press Stop | `Interrupt` (`stop`). No `Stop`. |
+| A background subagent asks for permission after the turn ended | `Stop` listing the running subagent, then `PermissionRequest` with an `agent_id` and the main chat's `session_id` |
+| A background subagent reports back | `UserPromptSubmit` with a prompt that begins with `<task-notification>`, then `Stop` |
+| Claude asks a question in its own dialog | `PermissionRequest` for the tool `AskUserQuestion`, with the question in `tool_input` |
+| You send a prompt in a chat that has a name | `UserPromptSubmit` with the name in `session_title` |
+
+Codex documents the same `Interrupt` event. Its subagents also use the main chat's `session_id`. Neither has been seen in a real Codex chat yet.
