@@ -21,7 +21,7 @@ if mode == "hook" {
         _exit(0)
     }
     do {
-        let input = FileHandle.standardInput.readDataToEndOfFile()
+        let input = try FileHandle.standardInput.readToEnd() ?? Data()
         try HookHandler(store: Store(folder: dataFolder), agent: agent).handle(input)
     } catch {
         log.write("hook \(agent.rawValue): \(error)")
@@ -31,7 +31,12 @@ if mode == "hook" {
 
 do {
     let store = try Store(folder: dataFolder)
-    try store.deleteOldItems()
+    do {
+        try store.deleteOldItems()
+    } catch {
+        // Cleanup can wait for the next start; the agent still needs its answers now.
+        log.write("mcp \(agent.rawValue): cleanup skipped: \(error)")
+    }
     let server = MCPServer(store: store, agent: agent)
     while let line = readLine() {
         guard let reply = server.respond(to: line) else { continue }
