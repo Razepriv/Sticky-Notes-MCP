@@ -24,6 +24,17 @@ struct ChatNameTests {
         #expect(ChatName.fromClaudeTranscript(at: path) == "Late")
     }
 
+    @Test func findsATitleFollowedByMoreThanTheFirstWindow() throws {
+        // The title is first; several MB of other lines follow, including one line longer than 256 KB.
+        let big = String(repeating: "x", count: 300_000)
+        var lines = [#"{"type":"custom-title","customTitle":"Early"}"#]
+        lines += Array(repeating: String(repeating: "y", count: 100_000), count: 10)
+        lines.append(big)
+        lines += Array(repeating: String(repeating: "z", count: 100_000), count: 10)
+        let path = try transcript(lines)
+        #expect(ChatName.fromClaudeTranscript(at: path) == "Early")
+    }
+
     @Test func returnsNothingForMissingOrUnexpectedFiles() throws {
         #expect(ChatName.fromClaudeTranscript(at: "/does/not/exist") == nil)
         #expect(ChatName.fromClaudeTranscript(at: try transcript(["garbage", "{}"])) == nil)
