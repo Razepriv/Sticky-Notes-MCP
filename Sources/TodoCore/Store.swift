@@ -42,7 +42,7 @@ public final class Store {
 
     /// Saves an item from the MCP tool. Its chat is not known yet; `attach` fills that in.
     public func add(_ draft: Draft, agent: Agent, folder: String) throws -> String {
-        try insert(draft, agent: agent, chatID: nil, folder: folder, source: .tool)
+        try insert(draft, agent: agent, chatID: nil, folder: folder.folderPath, source: .tool)
     }
 
     /// Saves an item from a hook, replacing the chat's current one.
@@ -119,7 +119,7 @@ public final class Store {
     public func items(folder: String, state: ItemState? = nil) throws -> [Item] {
         let filter = state == nil ? "" : " AND items.state = ?"
         return try select("WHERE items.folder = ?\(filter) ORDER BY items.created_at",
-                          [.text(folder)] + (state.map { [.text($0.rawValue)] } ?? []))
+                          [.text(folder.folderPath)] + (state.map { [.text($0.rawValue)] } ?? []))
     }
 
     public func hasItem(chat: Chat, kinds: [Kind], state: ItemState) throws -> Bool {

@@ -43,4 +43,33 @@ struct ChatNameTests {
     @Test func fallsBackToFolderAndPrompt() {
         #expect(ChatName.fallback(folder: "/work/site", prompt: "Fix  the\nlogin") == "site: Fix the login")
     }
+
+    @Test func aTitleWithNothingVisibleIsNoName() throws {
+        let path = try transcript([
+            #"{"type":"custom-title","customTitle":"Old name"}"#,
+            #"{"type":"custom-title","customTitle":" \u200b\u202e "}"#,
+        ])
+        #expect(ChatName.fromClaudeTranscript(at: path) == nil)
+    }
+
+    @Test func cleansNames() throws {
+        let path = try transcript([#"{"type":"custom-title","customTitle":"Land\u202eing\u0000\npage"}"#])
+        #expect(ChatName.fromClaudeTranscript(at: path) == "Landing page")
+        #expect(ChatName.fallback(folder: "/work/si\u{202E}te/", prompt: "Go\u{0}") == "site: Go")
+    }
+
+    @Test(arguments: ["", "  \n", "\u{202E}"])
+    func fallsBackToTheFolderAloneWithoutAPrompt(prompt: String) {
+        #expect(ChatName.fallback(folder: "/work/site", prompt: prompt) == "site")
+    }
+
+    @Test func fallbackUsesWhatThereIs() {
+        #expect(ChatName.fallback(folder: "", prompt: "Go") == "Go")
+        #expect(ChatName.fallback(folder: "", prompt: "") == nil)
+    }
+
+    @Test func limitsNamesTo80Characters() {
+        let name = ChatName.fallback(folder: "/" + String(repeating: "f", count: 200), prompt: "Go")
+        #expect(name?.count == 80)
+    }
 }

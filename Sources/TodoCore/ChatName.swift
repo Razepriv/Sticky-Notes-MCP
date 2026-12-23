@@ -20,15 +20,24 @@ public enum ChatName {
             for line in data.split(separator: UInt8(ascii: "\n")).reversed() where line.range(of: marker) != nil {
                 guard let record = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                       record["type"] as? String == "custom-title",
-                      let title = record["customTitle"] as? String, !title.isEmpty else { continue }
-                return title.singleLine.limited(to: 80)
+                      let title = record["customTitle"] as? String else { continue }
+                return clean(title)
             }
             if start == 0 || window >= limit { return nil }
             window = min(window * 4, limit)
         }
     }
 
-    public static func fallback(folder: String, prompt: String) -> String {
-        "\(URL(filePath: folder).lastPathComponent): \(prompt.singleLine.limited(to: 40))"
+    /// Nil when there is nothing to see, so the caller falls back.
+    static func clean(_ title: String) -> String? {
+        let name = title.cleanedLine(to: 80)
+        return name.isVisible ? name : nil
+    }
+
+    public static func fallback(folder: String, prompt: String) -> String? {
+        // An empty path would name the helper's own working directory.
+        let folderName = folder.isEmpty ? "" : URL(filePath: folder.folderPath).lastPathComponent
+        let start = prompt.cleanedLine(to: 40)
+        return clean([folderName, start].filter(\.isVisible).joined(separator: ": "))
     }
 }

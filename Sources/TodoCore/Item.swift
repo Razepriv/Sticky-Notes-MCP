@@ -18,11 +18,11 @@ public struct Chat: Equatable, Sendable {
         guard UUID(uuidString: id) != nil else { return nil }
         self.agent = agent
         self.id = id.lowercased()
-        self.folder = folder
+        self.folder = folder.folderPath
     }
 }
 
-/// What an agent sends. Text is shortened to the limits, never rejected.
+/// What an agent sends. Text is cleaned and shortened to the limits, never rejected.
 public struct Draft: Sendable {
     public let kind: Kind
     public let title: String
@@ -34,11 +34,11 @@ public struct Draft: Sendable {
     public init(kind: Kind, title: String, question: String? = nil, details: String? = nil,
                 prompt: String? = nil, link: String? = nil) {
         self.kind = kind
-        self.title = title.singleLine.limited(to: 80)
-        self.question = question?.limited(to: 300)
-        self.details = details?.limited(to: 4_000)
-        self.prompt = prompt?.limited(to: 8_000)
-        self.link = link
+        self.title = title.cleanedLine(to: 80)
+        self.question = question?.cleaned(to: 300)
+        self.details = details?.cleaned(to: 4_000)
+        self.prompt = prompt?.cleaned(to: 8_000)
+        self.link = link?.safeLink
     }
 }
 
@@ -58,14 +58,4 @@ public struct Item: Equatable, Sendable {
     public let state: ItemState
     public let marker: String?
     public let createdAt: Date
-}
-
-extension String {
-    func limited(to count: Int) -> String {
-        self.count <= count ? self : String(prefix(count - 1)) + "…"
-    }
-
-    var singleLine: String {
-        split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    }
 }
