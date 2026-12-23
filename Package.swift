@@ -6,9 +6,12 @@ let package = Package(
     platforms: [.macOS("26.0")],
     products: [
         .library(name: "TodoCore", targets: ["TodoCore"]),
+        .executable(name: "todo-note", targets: ["todo-note"]),
     ],
     targets: [
         .target(name: "TodoCore"),
+        .executableTarget(name: "todo-note", dependencies: ["TodoCore"]),
         .testTarget(name: "TodoCoreTests", dependencies: ["TodoCore"]),
+        .testTarget(name: "HelperTests", dependencies: ["todo-note", "TodoCore"]),
     ]
 )
