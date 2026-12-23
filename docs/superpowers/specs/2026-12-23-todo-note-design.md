@@ -130,8 +130,7 @@ An MCP server is not reliably told which chat called it. Codex does not document
 
 1. `add_item` saves the item and returns its ID.
 2. The `PostToolUse` hook for that call receives both the `session_id` and the returned item ID, and attaches one to the other. Rule 1 is applied at this point.
-3. **If that hook does not arrive,** the chat's next `Stop` event claims unattached items from the same agent and folder. It does this only if exactly one chat was active in that folder.
-4. **If the chat is still unknown,** the item stays on the note and clicking it opens the agent's app without a specific chat.
+3. **If that hook does not arrive,** the item stays on the note without a chat, and clicking it opens the agent's app without a specific chat. The helper never guesses, because attaching an item to the wrong chat could clear that chat's own item.
 
 ### Chat names
 
@@ -246,7 +245,7 @@ Experiment 5 is settled. The Swift MCP SDK brings in eight more packages, includ
 
 | # | Question | If it doesn't work |
 |---|---|---|
-| 1 | Does Codex's `PostToolUse` hook run for MCP tools and include the tool's result, as its documentation says? Does Codex ask before using the tool? | Use the folder match, step 3 of the matching rules |
+| 1 | Does Codex's `PostToolUse` hook run for MCP tools and include the tool's result, as its documentation says? Does Codex ask before using the tool? | Items from that agent open its app without a specific chat |
 | 2 | Is Codex's hook `session_id` the ID that `codex://threads/` expects? | Clicking opens the Codex app without a specific chat |
 | 3 | Do the helper and hooks work in the Claude desktop app and the ChatGPT desktop app, not only the terminal versions? | Say which one is unsupported before building further |
 | 4 | Can a chat be continued in the background while it is open in its app? | Leave the Continue toggle out of version one |
