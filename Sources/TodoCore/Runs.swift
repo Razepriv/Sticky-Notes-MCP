@@ -44,18 +44,15 @@ extension Store {
     }
 
     /// Starts a run for an open item that has a chat, and says whether it did.
-    /// It changes nothing if the chat already has a running question: two runs would write to the same chat at once.
+    /// Only open questions with a chat can start. It changes nothing if the chat already has a running question:
+    /// two runs would write to the same chat at once.
     public func startRun(_ itemID: String) throws -> Bool {
         try transaction {
-            guard let chat = try select("WHERE items.id = ? AND items.state = 'open'", [.text(itemID)]).first?.chat,
-                  try !isRunning(chat: chat) else { return false }
+            guard let chat = try select("WHERE items.id = ? AND items.state = 'open' AND items.kind = 'question'",
+                                        [.text(itemID)]).first?.chat,
+                  try !hasItem(chat: chat, kinds: [.question], state: .continuing) else { return false }
             return try move(itemID, from: .open, to: .continuing)
         }
-    }
-
-    private func isRunning(chat: Chat) throws -> Bool {
-        try !select("WHERE items.agent = ? AND items.chat_id = ? AND items.state = 'continuing' AND items.kind = 'question'",
-                    [.text(chat.agent.rawValue), .text(chat.id)]).isEmpty
     }
 
     private func continuingItem(_ itemID: String) throws -> Item? {

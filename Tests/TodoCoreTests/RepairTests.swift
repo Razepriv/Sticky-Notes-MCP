@@ -73,7 +73,7 @@ struct RepairTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
             let store = try Store(folder: folder)
-            try store.add(Draft(kind: .todo, title: "Keep me"), agent: .claude, folder: "/work")
+            _ = try store.add(Draft(kind: .todo, title: "Keep me"), agent: .claude, folder: "/work")
         }
         // Held exclusively, so the store cannot open it and must not set it aside.
         var other: OpaquePointer?

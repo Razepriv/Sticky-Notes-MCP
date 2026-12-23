@@ -131,6 +131,14 @@ struct RunTests {
         #expect(try note.store.startRun(other))
     }
 
+    @Test func anOpenReviewWithAChatCannotStart() throws {
+        let note = try Note()
+        try note.addFromTool(.review, "Check the page", to: chatA)
+        let id = try #require(try note.store.visibleItems().first?.id)
+        #expect(try !note.store.startRun(id))
+        #expect(try note.store.visibleItems().first?.state == .open)
+    }
+
     @Test func anItemWithoutAChatCannotStart() throws {
         let note = try Note()
         let id = try note.store.add(Draft(kind: .question, title: "Loose", question: "OK?"), agent: .claude, folder: "/work")
