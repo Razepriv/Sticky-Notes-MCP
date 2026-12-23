@@ -73,7 +73,7 @@ struct Command: Equatable, Sendable {
 
     /// Stops every process in the group: a polite stop first, then a kill if any is still there after 3 seconds.
     /// Returns once the group is empty. Foundation makes each program the leader of its own group, so the
-    /// program's ID is the group's ID. A negative ID signals the group; `kill` never gets 0 or less here.
+    /// program's ID is the group's ID. A negative ID signals the group; `group` is never 0 or less here.
     private static func stopGroup(_ group: pid_t) {
         kill(-group, SIGTERM)
         if waitForGroup(group, seconds: 3) { return }
