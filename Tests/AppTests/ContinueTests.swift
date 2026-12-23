@@ -113,6 +113,7 @@ struct ContinueTests {
         _ = FileManager.default.createFile(atPath: app.folder.appending(path: "args.go").path, contents: nil)
         // The chat got a question after this run, so its reply is not added as a review.
         #expect(await app.until { (try? app.state(running)) == .approved })
+        app.wait(10)
         try await Task.sleep(for: .milliseconds(300))
         app.model.refresh()
         #expect(try app.state(waiting) == .cleared)

@@ -50,6 +50,16 @@ struct RunTests {
         #expect(item.marker == "Couldn't continue")
     }
 
+    @Test func aFailedRunStaysClosedWhenTheChatMovedPastItAndTheNewerItemIsClosed() throws {
+        let note = try Note()
+        let id = try continuing(note)
+        try note.addFromTool(.question, "Which address?", to: chatA)
+        try note.hook("UserPromptSubmit", ["prompt": "No, don't"])
+        try note.store.failRun(id, marker: "Couldn't continue")
+        #expect(try state(of: id, note) == .cleared)
+        #expect(try note.titles().isEmpty)
+    }
+
     @Test func aFailedRunDoesNotReplaceANewerItem() throws {
         let note = try Note()
         let id = try continuing(note)

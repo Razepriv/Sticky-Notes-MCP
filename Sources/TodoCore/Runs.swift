@@ -23,11 +23,12 @@ extension Store {
             """, [.text(chat.agent.rawValue), .text(chat.id), .text(itemID)]).isEmpty
     }
 
-    /// The agent did not finish: its question comes back, unless the chat has a newer item by now.
+    /// The agent did not finish: its question comes back, unless the chat got a question or review after it,
+    /// even one closed since, as `finishRun` judges it.
     public func failRun(_ itemID: String, marker: String) throws {
         try transaction {
             guard let item = try continuingItem(itemID) else { return }
-            let isReplaced = try item.chat.map { try hasItem(chat: $0, kinds: [.question, .review], state: .open) }
+            let isReplaced = try item.chat.map { try hasStatusItem(chat: $0, after: itemID) }
             if isReplaced == true {
                 try move(itemID, from: .continuing, to: .cleared)
             } else {
