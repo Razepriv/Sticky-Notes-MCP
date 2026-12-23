@@ -79,21 +79,14 @@ struct HookTests {
         #expect(try note.titles() == ["Deploy now?"])
     }
 
-    @Test func stopClaimsAnUnattachedItemWhenOneChatIsActive() throws {
+    @Test func stopNeverGuessesWhichChatAnItemCameFrom() throws {
         let note = try Note()
         try note.hook("UserPromptSubmit", ["prompt": "Go"])
         _ = try note.store.add(Draft(kind: .review, title: "Check"), agent: .claude, folder: chatA.folder)
         try note.hook("Stop")
-        #expect(try note.store.visibleItems().first?.chatID == chatA.id)
-    }
-
-    @Test func stopDoesNotGuessWhenTwoChatsAreActive() throws {
-        let note = try Note()
-        try note.hook("UserPromptSubmit", ["prompt": "Go"])
-        try note.hook("UserPromptSubmit", ["prompt": "Go"], chat: chatB)
-        _ = try note.store.add(Draft(kind: .review, title: "Check"), agent: .claude, folder: chatA.folder)
-        try note.hook("Stop")
-        #expect(try note.store.visibleItems().first?.chatID == nil)
+        let item = try #require(try note.store.visibleItems().first)
+        #expect(item.title == "Check")
+        #expect(item.chatID == nil)
     }
 
     @Test func leavesAChatAloneWhileTheAppIsContinuingIt() throws {

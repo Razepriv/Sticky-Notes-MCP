@@ -29,19 +29,4 @@ extension Store {
             ON CONFLICT (agent, chat_id) DO UPDATE SET chat_name = excluded.chat_name
             """, [.text(chat.agent.rawValue), .text(chat.id), .text(name), .text(chat.folder), .real(timestamp)])
     }
-
-    /// Attaches items whose own hook never arrived, but only when no other chat could have added them.
-    public func claimUnattachedItems(chat: Chat) throws {
-        let active = try db.run("""
-            SELECT chat_id, turn_started_at FROM chats
-            WHERE agent = ? AND folder = ? AND turn_started_at IS NOT NULL
-            """, [.text(chat.agent.rawValue), .text(chat.folder)])
-        guard active.count == 1, active[0]["chat_id"]?.string == chat.id,
-              let started = active[0]["turn_started_at"]?.double else { return }
-        let unattached = try db.run("""
-            SELECT id FROM items WHERE agent = ? AND folder = ? AND chat_id IS NULL AND state = 'open'
-              AND created_at >= ? ORDER BY created_at
-            """, [.text(chat.agent.rawValue), .text(chat.folder), .real(started)])
-        for id in unattached.compactMap({ $0["id"]?.string }) { try attach(itemID: id, to: chat) }
-    }
 }

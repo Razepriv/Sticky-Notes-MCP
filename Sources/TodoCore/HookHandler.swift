@@ -45,7 +45,6 @@ public struct HookHandler {
 
         case "Stop":
             try updateName(event, chat: chat)
-            try store.claimUnattachedItems(chat: chat)
             try store.clear([.permission], chat: chat)
             let length = try store.endTurn(chat: chat) ?? 0
             let hasItem = try store.hasItem(chat: chat, kinds: [.question, .review], state: .open)
