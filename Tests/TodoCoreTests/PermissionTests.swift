@@ -14,8 +14,9 @@ struct PermissionTests {
             note.wait(1)
         }
         let open = try note.store.items(folder: "/work/site", state: .open)
-        #expect(open.map(\.title) == ["2", "4", "5", "6"])
-        #expect(open.map(\.toolName) == ["Read", "Bash", "Bash", "Bash"])
+        // A replacement keeps the place of the request it replaces.
+        #expect(open.map(\.title) == ["5", "2", "6", "4"])
+        #expect(open.map(\.toolName) == ["Bash", "Read", "Bash", "Bash"])
     }
 
     @Test func onlyTheOldestVisibleRequestOfAChatShows() throws {
@@ -70,5 +71,59 @@ struct PermissionTests {
         try note.store.db.run("CREATE TRIGGER fail BEFORE UPDATE ON items BEGIN SELECT RAISE(ABORT, 'no'); END")
         #expect(throws: DatabaseError.self) { try note.hook("UserPromptSubmit", ["prompt": "yes"]) }
         #expect(try note.store.db.run("SELECT * FROM chats").isEmpty)
+    }
+
+    func ask(_ note: Note, _ question: String) throws {
+        try note.hook("PermissionRequest", ["tool_name": "AskUserQuestion",
+                                            "tool_input": ["questions": [["question": question]]]])
+    }
+
+    @Test func aSecondRequestForAToolKeepsTheFirstOnesWait() throws {
+        let note = try Note()
+        try ask(note, "First?")
+        note.wait(2)
+        try ask(note, "Second?")
+        note.wait(4)
+        try note.hook("Notification", ["notification_type": "permission_prompt"])
+        let item = try #require(try note.store.visibleItems().first)
+        #expect(item.title == "Second?")
+        #expect(item.question == "Second?")
+        #expect(item.createdAt == note.time - 6)
+    }
+
+    @Test(arguments: [Agent.claude, .codex])
+    func aSecondRequestDoesNotHideAVisibleOne(agent: Agent) throws {
+        let note = try Note()
+        let chat = Chat(agent: agent, id: chatA.id, folder: chatA.folder)!
+        try note.hook("PermissionRequest", ["tool_name": "Bash"], chat: chat)
+        note.wait(10)
+        try note.hook("Notification", ["notification_type": "permission_prompt"], chat: chat)
+        #expect(try note.titles() == ["Allow Bash?"])
+        try note.hook("PermissionRequest", ["tool_name": "Bash"], chat: chat)
+        #expect(try note.titles() == ["Allow Bash?"])
+    }
+
+    @Test(arguments: [("Claude needs your permission to use Edit", "Allow Edit?"),
+                      // The wording is not documented, so anything else reveals every waiting request.
+                      ("Claude needs your permission to use Write", "Allow Bash?"),
+                      ("Something else entirely", "Allow Bash?"), ("", "Allow Bash?")])
+    func theNotificationsMessagePicksTheRequest(message: String, shows: String) throws {
+        let note = try Note()
+        try note.hook("PermissionRequest", ["tool_name": "Bash"])
+        note.wait(1)
+        try note.hook("PermissionRequest", ["tool_name": "Edit"])
+        note.wait(6)
+        try note.hook("Notification", ["notification_type": "permission_prompt", "message": message])
+        #expect(try note.titles() == [shows])
+    }
+
+    @Test func aNamedRequestThatIsTooNewDoesNotHoldBackTheOthers() throws {
+        let note = try Note()
+        try note.hook("PermissionRequest", ["tool_name": "Bash"])
+        note.wait(6)
+        try note.hook("PermissionRequest", ["tool_name": "Edit"])
+        try note.hook("Notification", ["notification_type": "permission_prompt",
+                                       "message": "Claude needs your permission to use Edit"])
+        #expect(try note.titles() == ["Allow Bash?"])
     }
 }

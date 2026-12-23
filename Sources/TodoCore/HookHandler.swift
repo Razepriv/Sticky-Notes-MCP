@@ -66,7 +66,7 @@ public struct HookHandler {
 
         case "Notification":
             guard agent == .claude, event["notification_type"] as? String == "permission_prompt" else { return false }
-            try store.revealPermissions(chat: chat)
+            try store.revealPermissions(chat: chat, message: event["message"] as? String ?? "")
             return false
 
         case "PostToolUse", "PostToolUseFailure":

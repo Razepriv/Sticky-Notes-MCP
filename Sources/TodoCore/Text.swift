@@ -22,7 +22,12 @@ extension String {
     /// Trailing slashes go, so `/w/site/` and `/w/site` are one folder.
     var folderPath: String {
         var path = removingHiddenCharacters
-        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        // One pass from the end: dropping one slash at a time takes quadratic time.
+        if let last = path.lastIndex(where: { $0 != "/" }) {
+            path = String(path[...last])
+        } else if !path.isEmpty {
+            path = "/"
+        }
         return path.limited(to: 1_024, bytes: 1_024)
     }
 

@@ -89,4 +89,12 @@ struct TextTests {
     func knowsWhenNothingIsVisible(text: String) {
         #expect(!text.isVisible)
     }
+
+    @Test func removesManySlashesQuickly() {
+        let started = Date()
+        let folder = "/w" + String(repeating: "/", count: 200_000)
+        #expect(Chat(agent: .claude, id: chatA.id, folder: folder)?.folder == "/w")
+        #expect(Chat(agent: .claude, id: chatA.id, folder: String(repeating: "/", count: 200_000))?.folder == "/")
+        #expect(Date().timeIntervalSince(started) < 2)
+    }
 }

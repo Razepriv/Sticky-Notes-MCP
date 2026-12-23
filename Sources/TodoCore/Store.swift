@@ -175,7 +175,8 @@ public final class Store {
     }
 
     func insert(_ draft: Draft, agent: Agent, chatID: String?, folder: String, source: Source,
-                tool: String? = nil, subagent: String? = nil, visibleAt: Double? = nil) throws -> String {
+                tool: String? = nil, subagent: String? = nil, createdAt: Double? = nil,
+                visibleAt: Double? = nil) throws -> String {
         let id = UUID().uuidString.lowercased()
         // A hook event without a folder takes the one already known for the chat.
         try db.run("""
@@ -187,7 +188,7 @@ public final class Store {
             """, [.text(id), .text(draft.kind.rawValue), .text(agent.rawValue), Value(chatID),
                   .text(folder), .text(agent.rawValue), Value(chatID),
                   .text(draft.title), Value(draft.question), Value(draft.details), Value(draft.prompt),
-                  Value(draft.link), .text(source.rawValue), .real(timestamp), .real(timestamp),
+                  Value(draft.link), .text(source.rawValue), .real(createdAt ?? timestamp), .real(timestamp),
                   Value(tool), Value(subagent), visibleAt.map(Value.real) ?? .null])
         return id
     }
