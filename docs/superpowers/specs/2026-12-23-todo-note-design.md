@@ -31,12 +31,12 @@ It is for one person on one Mac. It has no accounts, no server, and no installer
 
 ## Architecture
 
-There are three units in one Swift package.
+There are three units in one Swift package, with no third-party code.
 
 | Unit | What it does | Depends on |
 |---|---|---|
 | `TodoCore` (library) | Item model, database, and every rule about adding, merging, clearing, and ordering items | SQLite (built into macOS) |
-| `todo-note` (command-line helper) | Receives items from agents, in two modes: `mcp` and `hook` | `TodoCore`, Swift MCP SDK |
+| `todo-note` (command-line helper) | Receives items from agents, in two modes: `mcp` and `hook` | `TodoCore` |
 | `TodoNote.app` (the note) | Draws the note, opens chats, approves, continues agents, connects agents | `TodoCore` |
 
 ```
@@ -68,13 +68,14 @@ Database: `~/Library/Application Support/TodoNote/items.sqlite`, in WAL mode so 
 | `kind` | `permission`, `question`, `review`, or `todo` |
 | `agent` | `claude` or `codex` |
 | `chat_id` | Empty until the chat is known |
-| `chat_name`, `folder` | Shown on the note and in the dialog |
+| `folder` | Shown in the dialog |
 | `title` | Up to 80 characters |
 | `question` | Up to 300 characters |
 | `details` | Up to 4,000 characters |
 | `prompt` | Up to 8,000 characters |
 | `link` | A file path or an `https` address |
 | `source` | `tool` or `hook` |
+| `marker` | A short status such as "Couldn't continue" |
 | `state` | `open`, `continuing`, `approved`, or `cleared` |
 | `created_at`, `updated_at`, `closed_at` | |
 
@@ -82,11 +83,11 @@ Text over the limit is shortened with an ellipsis and never rejected. Closed ite
 
 ### Chats
 
-One row per agent and chat ID: `chat_name`, `folder`, `turn_started_at`, and `last_event_at`.
+One row per agent and chat ID: `chat_name` (shown on the note and in the dialog), `folder`, `turn_started_at`, and `last_event_at`.
 
 ### Rules
 
-1. **One status item per chat.** `permission`, `question`, and `review` share one slot per chat. A newer one replaces the older one.
+1. **One status item per chat.** `question` and `review` share one slot per chat, and a newer one replaces the older one. A `permission` item has its own slot. While it is showing, it covers the chat's other status item, which comes back once the request is answered.
 2. **To-dos are separate.** A chat can have several. Adding one with the same title updates the existing one.
 3. **Order.** `permission`, then `question`, `review`, and `todo`. Oldest first within each group.
 4. **Six visible.** The rest sit behind "+N more," which expands the note.
@@ -113,7 +114,7 @@ Both [Claude Code](https://code.claude.com/docs/en/hooks.md) and [Codex](https:/
 | `PermissionRequest` | Adds a `permission` item naming the tool. |
 | `PostToolUse`, any tool | Clears the chat's `permission` item. |
 | `PostToolUse`, `add_item` only | Also attaches the chat ID to the new item (see below). |
-| `Stop` | Clears any `permission` item. If the turn took 2 minutes or more and the agent added nothing during it, adds a `review` item titled with the first line of its last message. |
+| `Stop` | Clears any `permission` item. If the turn took 2 minutes or more and the chat has no open `question` or `review`, adds a `review` item titled with the first line of its last message. |
 
 Permission items appear only after 10 seconds, so ones you answer immediately never flash up.
 
@@ -214,6 +215,7 @@ For `review` and `todo` items, and questions with no known chat, Approve works t
 3. It copies each file it will edit to `<file>.bak-<timestamp>`.
 4. It adds the MCP server with the agent's own command: `claude mcp add --scope user` or `codex mcp add`.
 5. It adds its hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, leaving everything else in place.
+6. It lets the agent use Todo Note's own two tools without asking each time. Otherwise every new item would trigger a permission pop-up. No other permission changes.
 
 If a settings file cannot be read as valid JSON, the app changes nothing and says so. Disconnect removes only Todo Note's own entries. Codex asks you to review new hooks with `/hooks`, so the app reminds you to do that.
 
@@ -240,13 +242,14 @@ If a settings file cannot be read as valid JSON, the app changes nothing and say
 
 These are quick, throwaway experiments. Their results decide which path is used.
 
+Experiment 5 is settled. The Swift MCP SDK brings in eight more packages, including networking and encryption, for a helper that uses neither. The few messages needed are written by hand instead.
+
 | # | Question | If it doesn't work |
 |---|---|---|
-| 1 | Does Codex's `PostToolUse` hook run for MCP tools and include the tool's result? | Use the folder match, step 3 of the matching rules |
+| 1 | Does Codex's `PostToolUse` hook run for MCP tools and include the tool's result, as its documentation says? Does Codex ask before using the tool? | Use the folder match, step 3 of the matching rules |
 | 2 | Is Codex's hook `session_id` the ID that `codex://threads/` expects? | Clicking opens the Codex app without a specific chat |
 | 3 | Do the helper and hooks work in the Claude desktop app and the ChatGPT desktop app, not only the terminal versions? | Say which one is unsupported before building further |
 | 4 | Can a chat be continued in the background while it is open in its app? | Leave the Continue toggle out of version one |
-| 5 | Does the Swift MCP SDK build with the installed Swift 6.4? | Write the three MCP messages needed by hand: `initialize`, `tools/list`, and `tools/call` |
 
 Experiments that touch agent settings use a temporary project folder where possible, and are undone afterwards.
 
