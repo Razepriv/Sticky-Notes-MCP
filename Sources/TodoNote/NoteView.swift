@@ -50,7 +50,7 @@ struct NoteView: View {
             } else {
                 ViewThatFits(in: .vertical) {
                     rows
-                    ScrollView { rows }
+                    ScrollView { rows }.scrollIndicatorsFlash(onAppear: true)
                 }
                 .frame(maxHeight: 560)
                 .fixedSize(horizontal: false, vertical: true)

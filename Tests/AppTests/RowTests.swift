@@ -109,6 +109,15 @@ struct RowTests {
         #expect(app.model.rowLabel(item) == "Send it. Claude, needs your yes")
     }
 
+    @Test func aQuestionWithoutAnEndingStopGetsOneBeforeItsOrigin() throws {
+        let app = try App()
+        app.settings.continuesAfterApprove = true
+        let plain = try app.add(.question, "Send it", question: "Shall I send it")
+        #expect(app.model.rowLabel(plain) == "Send it. Shall I send it. Claude, needs your yes")
+        let ended = try app.add(.question, "Wait", question: "Still waiting…")
+        #expect(app.model.rowLabel(ended) == "Wait. Still waiting… Claude, needs your yes")
+    }
+
     @Test func aQuestionThatOnlyDiffersInItsSpacesIsNotReadTwice() throws {
         let app = try App()
         app.settings.continuesAfterApprove = true

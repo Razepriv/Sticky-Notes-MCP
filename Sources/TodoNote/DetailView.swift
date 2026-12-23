@@ -9,9 +9,7 @@ struct DetailView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(verbatim: item.title).font(Style.font(14)).fixedSize(horizontal: false, vertical: true)
-            if let question = item.extraQuestion {
-                Text(verbatim: question).fixedSize(horizontal: false, vertical: true)
-            }
+            if let question = item.extraQuestion { block(question) }
             if let details = item.details { block(details) }
             if let prompt = item.prompt {
                 block(prompt, title: "Prompt")
@@ -21,7 +19,7 @@ struct DetailView: View {
                 }
             }
             if let link = item.link {
-                block(link, size: 11)
+                block(link, size: 11, height: 161)
                 Button(link.hasPrefix("/") ? "Show file" : "Open link") { model.openLink(item) }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -52,15 +50,16 @@ struct DetailView: View {
         .environment(\.colorScheme, .light)
     }
 
-    /// Long text scrolls. Short text takes only the room it needs.
-    private func block(_ text: String, title: String? = nil, size: CGFloat = 12) -> some View {
+    /// Long text scrolls. Short text takes only the room it needs. The height cuts through a line,
+    /// so there is a sign that more follows: 172 points is about 11.5 lines at size 12, 161 about 11.5 at size 11.
+    private func block(_ text: String, title: String? = nil, size: CGFloat = 12, height: CGFloat = 172) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             if let title { Text(verbatim: title).font(Style.font(11)).foregroundStyle(Style.faded) }
             ViewThatFits(in: .vertical) {
                 plain(text, size: size)
                 ScrollView { plain(text, size: size) }.scrollIndicatorsFlash(onAppear: true)
             }
-            .frame(maxHeight: 172)
+            .frame(maxHeight: height)
             .fixedSize(horizontal: false, vertical: true)
         }
     }

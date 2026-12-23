@@ -6,8 +6,11 @@ import TodoCore
 private final class BundleMarker {}
 
 /// Runs the built helper as an agent would.
-struct HelperProcessTests {
+final class HelperProcessTests {
     let home = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+
+    /// Every test has ended its helpers by now, so the folder can go.
+    deinit { try? FileManager.default.removeItem(at: home) }
 
     /// SwiftPM builds the helper next to the test bundle.
     static let helper = Bundle(for: BundleMarker.self).bundleURL

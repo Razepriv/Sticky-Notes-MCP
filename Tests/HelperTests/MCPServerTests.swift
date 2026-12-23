@@ -3,7 +3,7 @@ import Testing
 @testable import TodoCore
 @testable import todo_note
 
-struct MCPServerTests {
+final class MCPServerTests {
     let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
     let store: Store
     let server: MCPServer
@@ -12,6 +12,8 @@ struct MCPServerTests {
         store = try Store(folder: folder)
         server = MCPServer(folder: folder, agent: .codex, log: Log(file: folder.appending(path: "helper.log")))
     }
+
+    deinit { try? FileManager.default.removeItem(at: folder) }
 
     var log: String { (try? String(contentsOf: folder.appending(path: "helper.log"), encoding: .utf8)) ?? "" }
 

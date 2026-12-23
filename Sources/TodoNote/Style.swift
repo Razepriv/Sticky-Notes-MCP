@@ -64,7 +64,11 @@ extension NoteModel {
     /// What VoiceOver reads for a row. A question that approving sends is read too, word for word.
     func rowLabel(_ item: Item) -> String {
         var label = "\(item.title)."
-        if willContinue(item), let question = item.extraQuestion { label += " \(question)" }
+        if willContinue(item), let question = item.extraQuestion, !question.isEmpty {
+            // VoiceOver needs a pause before the next part of the row, so the question gets a full stop.
+            let ended = [".", "?", "!", "…"].contains { question.hasSuffix($0) }
+            label += " \(ended ? question : question + ".")"
+        }
         label += " \(item.origin), \(item.status)"
         return approvals[item.id] == nil ? label : "Approved. \(label)"
     }
