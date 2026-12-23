@@ -52,7 +52,7 @@ struct MCPServerTests {
         #expect(added.text == HookHandler.receipt(for: item.id))
         #expect(item.question == "Send it to Acme?")
 
-        try store.setState(.approved, itemID: item.id)
+        try store.move(item.id, from: .open, to: .approved)
         #expect(try call("list_items", ["folder": "/work", "state": "approved"]).text.contains("Send proposal"))
         #expect(try call("list_items", ["folder": "/other"]).text == "[]")
     }

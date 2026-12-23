@@ -168,7 +168,7 @@ struct RecordedEventTests {
     @Test func anItemAddedWhileContinuingIsAttachedAndNothingElseChanges() throws {
         try note.addFromTool(.question, "Send it?", to: chat)
         let continuing = try #require(try note.store.visibleItems().first?.id)
-        try note.store.setState(.continuing, itemID: continuing)
+        try note.store.move(continuing, from: .open, to: .continuing)
         let added = try note.store.add(Draft(kind: .review, title: "Probe"), agent: .claude, folder: "/elsewhere")
 
         try send("claude/item-added", ["tool_response": [["type": "text", "text": HookHandler.receipt(for: added)]]])

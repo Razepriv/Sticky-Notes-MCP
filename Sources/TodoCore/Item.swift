@@ -40,6 +40,12 @@ public struct Draft: Sendable {
         self.prompt = prompt?.cleaned(to: 8_000)
         self.link = link?.safeLink
     }
+
+    /// A review of an agent's last message, titled with its first line that has text.
+    static func review(of message: String) -> Draft {
+        let firstLine = message.split(whereSeparator: \.isNewline).map(String.init).first(where: \.isVisible)
+        return Draft(kind: .review, title: firstLine ?? "Finished working", details: message)
+    }
 }
 
 public struct Item: Equatable, Sendable {
@@ -59,4 +65,7 @@ public struct Item: Equatable, Sendable {
     public let marker: String?
     public let createdAt: Date
     public let toolName: String?
+
+    /// Nil while the chat is unknown.
+    public var chat: Chat? { chatID.flatMap { Chat(agent: agent, id: $0, folder: folder) } }
 }

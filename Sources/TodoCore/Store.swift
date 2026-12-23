@@ -69,13 +69,15 @@ public final class Store {
     public func attach(itemID: String, to chat: Chat) throws {
         try transaction {
             let match = try db.run(
-                "SELECT kind, title FROM items WHERE id = ? AND agent = ? AND chat_id IS NULL",
+                "SELECT kind, title, state FROM items WHERE id = ? AND agent = ? AND chat_id IS NULL",
                 [.text(itemID), .text(chat.agent.rawValue)]).first
             guard let match, let kind = match["kind"]?.string.flatMap(Kind.init),
                   let title = match["title"]?.string else { return }
 
             var createdAt: Double?
-            if kind == .todo {
+            if match["state"]?.string != ItemState.open.rawValue {
+                // Already closed by the user, so it takes nothing else's place.
+            } else if kind == .todo {
                 createdAt = try db.run("""
                     SELECT created_at FROM items WHERE agent = ? AND chat_id = ? AND kind = 'todo'
                       AND state = 'open' AND title = ? COLLATE NOCASE
@@ -97,11 +99,16 @@ public final class Store {
 
     // MARK: Changing
 
-    public func setState(_ state: ItemState, itemID: String, marker: String? = nil) throws {
+    /// Moves an item from one state to another, and says whether it did.
+    /// It does nothing if the item is no longer in `from`, for example because the user has replied in the chat.
+    @discardableResult
+    public func move(_ itemID: String, from: ItemState, to state: ItemState, marker: String? = nil) throws -> Bool {
         let isClosed = state == .approved || state == .cleared
-        try db.run("UPDATE items SET state = ?, marker = ?, updated_at = ?, closed_at = ? WHERE id = ?",
-                   [.text(state.rawValue), Value(marker), .real(timestamp),
-                    isClosed ? .real(timestamp) : .null, .text(itemID)])
+        return try !db.run("""
+            UPDATE items SET state = ?, marker = ?, updated_at = ?, closed_at = ? WHERE id = ? AND state = ?
+            RETURNING id
+            """, [.text(state.rawValue), Value(marker), .real(timestamp),
+                  isClosed ? .real(timestamp) : .null, .text(itemID), .text(from.rawValue)]).isEmpty
     }
 
     /// Clears the chat's open items of these kinds. To-dos are only ever closed by the user.
@@ -144,10 +151,18 @@ public final class Store {
                           [.text(folder.folderPath)] + (state.map { [.text($0.rawValue)] } ?? []))
     }
 
-    public func hasItem(chat: Chat, kinds: [Kind], state: ItemState) throws -> Bool {
+    func hasItem(chat: Chat, kinds: [Kind], state: ItemState) throws -> Bool {
         try select("WHERE items.agent = ? AND items.chat_id = ? AND items.state = ?",
                    [.text(chat.agent.rawValue), .text(chat.id), .text(state.rawValue)])
             .contains { kinds.contains($0.kind) }
+    }
+
+    /// Whether the chat got a question or review since `date`, even one that is closed by now.
+    func hasStatusItem(chat: Chat, since date: Double) throws -> Bool {
+        try !db.run("""
+            SELECT 1 FROM items WHERE agent = ? AND chat_id = ? AND kind IN ('question', 'review') AND created_at >= ?
+            LIMIT 1
+            """, [.text(chat.agent.rawValue), .text(chat.id), .real(date)]).isEmpty
     }
 
     // MARK: Helpers
@@ -193,7 +208,7 @@ public final class Store {
         return id
     }
 
-    private func select(_ rest: String, _ values: [Value] = []) throws -> [Item] {
+    func select(_ rest: String, _ values: [Value] = []) throws -> [Item] {
         try db.run("""
             SELECT items.*, chats.chat_name FROM items
             LEFT JOIN chats ON chats.agent = items.agent AND chats.chat_id = items.chat_id \(rest)

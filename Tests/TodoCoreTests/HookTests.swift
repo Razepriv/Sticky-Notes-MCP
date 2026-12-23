@@ -95,7 +95,7 @@ struct HookTests {
         let note = try Note()
         try note.addFromTool(.question, "Send it?", to: chatA)
         let id = try #require(try note.store.visibleItems().first?.id)
-        try note.store.setState(.continuing, itemID: id)
+        try note.store.move(id, from: .open, to: .continuing)
         try note.hook("UserPromptSubmit", ["prompt": "Approved"])
         note.wait(600)
         try note.hook("Stop", ["last_assistant_message": "Sent."])

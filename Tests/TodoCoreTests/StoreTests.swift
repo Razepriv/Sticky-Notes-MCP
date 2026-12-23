@@ -74,7 +74,7 @@ struct StoreTests {
     @Test func approvedItemsLeaveTheNoteAndAreDeletedAfter30Days() throws {
         let note = try Note()
         let id = try note.store.add(Draft(kind: .todo, title: "Old"), agent: .claude, folder: "/work")
-        try note.store.setState(.approved, itemID: id)
+        try note.store.move(id, from: .open, to: .approved)
         #expect(try note.titles().isEmpty)
         #expect(try note.store.items(folder: "/work", state: .approved).count == 1)
 
@@ -89,8 +89,8 @@ struct StoreTests {
     @Test func reopeningAnItemPutsItBack() throws {
         let note = try Note()
         let id = try note.store.add(Draft(kind: .todo, title: "Undo me"), agent: .claude, folder: "/work")
-        try note.store.setState(.approved, itemID: id)
-        try note.store.setState(.open, itemID: id, marker: "Couldn't continue")
+        try note.store.move(id, from: .open, to: .approved)
+        try note.store.move(id, from: .approved, to: .open, marker: "Couldn't continue")
         #expect(try note.store.visibleItems().first?.marker == "Couldn't continue")
     }
 }

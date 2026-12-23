@@ -93,12 +93,11 @@ public struct HookHandler {
 
     private func finishTurn(_ event: [String: Any], chat: Chat) throws {
         try store.clearPermissions(.all, chat: chat)
-        let length = try store.endTurn(chat: chat) ?? 0
-        let hasItem = try store.hasItem(chat: chat, kinds: [.question, .review], state: .open)
-        guard length >= Store.longTurn, !hasItem else { return }
-        let message = event["last_assistant_message"] as? String ?? ""
-        let firstLine = message.split(whereSeparator: \.isNewline).map(String.init).first(where: \.isVisible)
-        try store.add(Draft(kind: .review, title: firstLine ?? "Finished working", details: message), chat: chat)
+        guard let length = try store.endTurn(chat: chat), length >= Store.longTurn,
+              try !store.hasItem(chat: chat, kinds: [.question, .review], state: .open),
+              // One the user has approved already must not come back as a second review.
+              try !store.hasStatusItem(chat: chat, since: store.timestamp - length) else { return }
+        try store.add(.review(of: event["last_assistant_message"] as? String ?? ""), chat: chat)
     }
 
     private func request(for tool: String, _ event: [String: Any]) -> Draft {
