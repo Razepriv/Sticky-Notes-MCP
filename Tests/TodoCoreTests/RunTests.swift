@@ -7,7 +7,7 @@ struct RunTests {
     private func continuing(_ note: Note) throws -> String {
         try note.addFromTool(.question, "Send it?", to: chatA)
         let id = try #require(try note.store.visibleItems().first?.id)
-        #expect(try note.store.move(id, from: .open, to: .continuing))
+        #expect(try note.store.startRun(id))
         return id
     }
 
@@ -16,7 +16,7 @@ struct RunTests {
         try note.addFromTool(.question, "Send it?", to: chatA)
         let id = try #require(try note.store.visibleItems().first?.id)
         try note.hook("UserPromptSubmit", ["prompt": "No, wait"])
-        #expect(try !note.store.move(id, from: .open, to: .continuing))
+        #expect(try !note.store.startRun(id))
         #expect(try note.store.items(folder: chatA.folder).map(\.state) == [.cleared])
     }
 
@@ -90,5 +90,51 @@ struct RunTests {
         note.wait(600)
         try note.hook("Stop", ["last_assistant_message": "Also done."])
         #expect(try note.titles() == ["Also done."])
+    }
+
+    @Test func aReviewAddedDuringTheRunAndClosedSinceLeavesNoSecondReview() throws {
+        let note = try Note()
+        let id = try continuing(note)
+        try note.addFromTool(.review, "Check the sent mail", to: chatA)
+        let review = try #require(try note.store.visibleItems().first { $0.kind == .review }?.id)
+        try note.store.move(review, from: .open, to: .approved)
+        try note.store.finishRun(id, reply: "Sent.")
+        #expect(try note.titles().isEmpty)
+    }
+
+    @Test func aTodoAddedDuringTheRunDoesNotStopTheReview() throws {
+        let note = try Note()
+        let id = try continuing(note)
+        try note.addFromTool(.todo, "Buy milk", to: chatA)
+        try note.store.finishRun(id, reply: "Sent.")
+        #expect(Set(try note.titles()) == ["Buy milk", "Sent."])
+    }
+
+    @Test func aSecondQuestionInTheSameChatWaitsForTheFirstRun() throws {
+        let note = try Note()
+        let first = try continuing(note)
+        try note.addFromTool(.question, "Which address?", to: chatA)
+        let second = try #require(try note.store.visibleItems().first { $0.title == "Which address?" }?.id)
+        #expect(try !note.store.startRun(second))
+        // Approved meanwhile, so it is crossed off until the first run is done.
+        try note.store.move(second, from: .open, to: .approved)
+        try note.store.finishRun(first, reply: "Sent.")
+        try note.store.move(second, from: .approved, to: .open)
+        #expect(try note.store.startRun(second))
+    }
+
+    @Test func aQuestionInAnotherChatCanStartMeanwhile() throws {
+        let note = try Note()
+        _ = try continuing(note)
+        try note.addFromTool(.question, "Other chat?", to: chatB)
+        let other = try #require(try note.store.visibleItems().first { $0.title == "Other chat?" }?.id)
+        #expect(try note.store.startRun(other))
+    }
+
+    @Test func anItemWithoutAChatCannotStart() throws {
+        let note = try Note()
+        let id = try note.store.add(Draft(kind: .question, title: "Loose", question: "OK?"), agent: .claude, folder: "/work")
+        #expect(try !note.store.startRun(id))
+        #expect(try note.store.visibleItems().first?.state == .open)
     }
 }

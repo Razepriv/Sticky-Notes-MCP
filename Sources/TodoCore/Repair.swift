@@ -11,7 +11,9 @@ extension Store {
             return (store, false)
         } catch let error as DatabaseError where error.isDamage {
             let stamp = now().formatted(.iso8601.timeSeparator(.omitted).dateTimeSeparator(.standard))
-            for ending in ["", "-wal", "-shm"] {
+            // The side files go first: if another helper opens the note in between, it must not find
+            // a new main file next to the old side files.
+            for ending in ["-wal", "-shm", ""] {
                 let file = folder.appending(path: "items.sqlite\(ending)")
                 guard FileManager.default.fileExists(atPath: file.path) else { continue }
                 try FileManager.default.moveItem(

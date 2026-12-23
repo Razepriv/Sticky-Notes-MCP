@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import Testing
 @testable import TodoCore
 
@@ -47,5 +48,42 @@ struct RepairTests {
         bytes.replaceSubrange(20_480..<36_864, with: Data(repeating: 0xA5, count: 16_384))
         try bytes.write(to: path)
         #expect(try Store.openReplacingDamaged(folder: folder).wasDamaged)
+    }
+
+    @Test func theSideFilesAreSetAsideWithTheDamagedFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("this is not a database, but it is long enough to look like one".utf8)
+            .write(to: folder.appending(path: "items.sqlite"))
+        try Data("wal side file".utf8).write(to: folder.appending(path: "items.sqlite-wal"))
+        try Data("shm side file".utf8).write(to: folder.appending(path: "items.sqlite-shm"))
+
+        let (_, wasDamaged) = try Store.openReplacingDamaged(
+            folder: folder, now: { Date(timeIntervalSince1970: 1_800_000_000) })
+        #expect(wasDamaged)
+        let stamp = "2027-01-15T080000Z"
+        #expect(try files(in: folder).filter { $0.contains("damaged") } == [
+            "items-damaged-\(stamp).sqlite", "items-damaged-\(stamp).sqlite-shm", "items-damaged-\(stamp).sqlite-wal",
+        ])
+    }
+
+    @Test func aNoteLockedByAnotherConnectionIsThrownAtAndNotRenamed() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        do {
+            let store = try Store(folder: folder)
+            try store.add(Draft(kind: .todo, title: "Keep me"), agent: .claude, folder: "/work")
+        }
+        // Held exclusively, so the store cannot open it and must not set it aside.
+        var other: OpaquePointer?
+        #expect(sqlite3_open(folder.appending(path: "items.sqlite").path, &other) == SQLITE_OK)
+        defer { sqlite3_close(other) }
+        #expect(sqlite3_exec(other, "PRAGMA locking_mode = EXCLUSIVE", nil, nil, nil) == SQLITE_OK)
+        #expect(sqlite3_exec(other, "BEGIN EXCLUSIVE", nil, nil, nil) == SQLITE_OK)
+        defer { sqlite3_exec(other, "ROLLBACK", nil, nil, nil) }
+
+        #expect(throws: DatabaseError.self) { try Store.openReplacingDamaged(folder: folder) }
+        #expect(try files(in: folder).allSatisfy { !$0.contains("damaged") })
     }
 }
