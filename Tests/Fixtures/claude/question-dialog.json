@@ -1,0 +1,36 @@
+{
+  "session_id": "47ba3301-6a73-4f09-905d-33bf234c8dcc",
+  "transcript_path": "/Users/me/.claude/projects/-Users-me-project/47ba3301-6a73-4f09-905d-33bf234c8dcc.jsonl",
+  "cwd": "/Users/me/project",
+  "scratchpad_dir": "/private/tmp/claude-501/-Users-me-project/532397439806/scratchpad",
+  "prompt_id": "5c001823-ecd3-482c-b17b-abf71e7e00c9",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PermissionRequest",
+  "tool_name": "AskUserQuestion",
+  "tool_input": {
+    "questions": [
+      {
+        "question": "Which color do you prefer?",
+        "header": "Color",
+        "options": [
+          {
+            "label": "Blue",
+            "description": "Choose blue as your preferred color."
+          },
+          {
+            "label": "Green",
+            "description": "Choose green as your preferred color."
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  }
+}

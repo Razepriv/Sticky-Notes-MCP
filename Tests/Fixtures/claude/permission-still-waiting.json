@@ -1,0 +1,10 @@
+{
+  "session_id": "ade87f59-f9fe-4a40-b8ab-b5e391f9ad95",
+  "transcript_path": "/Users/me/.claude/projects/-Users-me-project/ade87f59-f9fe-4a40-b8ab-b5e391f9ad95.jsonl",
+  "cwd": "/Users/me/project",
+  "scratchpad_dir": "/private/tmp/claude-501/-Users-me-project/226375977145/scratchpad",
+  "prompt_id": "327c8ea4-6d87-490c-9db6-678dd7daafd9",
+  "hook_event_name": "Notification",
+  "message": "Claude needs your permission to use Bash",
+  "notification_type": "permission_prompt"
+}

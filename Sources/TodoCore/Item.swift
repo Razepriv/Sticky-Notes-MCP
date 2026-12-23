@@ -58,4 +58,5 @@ public struct Item: Equatable, Sendable {
     public let state: ItemState
     public let marker: String?
     public let createdAt: Date
+    public let toolName: String?
 }

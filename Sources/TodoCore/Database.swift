@@ -71,9 +71,15 @@ final class Database {
         }
     }
 
+    private var inTransaction = false
+
     /// Takes the write lock first, so two helpers cannot interleave a read and a write.
+    /// A transaction inside another one is part of it.
     func transaction<T>(_ body: () throws -> T) throws -> T {
+        if inTransaction { return try body() }
         try run("BEGIN IMMEDIATE")
+        inTransaction = true
+        defer { inTransaction = false }
         do {
             let result = try body()
             try run("COMMIT")

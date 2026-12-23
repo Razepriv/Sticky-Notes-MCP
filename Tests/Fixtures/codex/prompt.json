@@ -1,0 +1,10 @@
+{
+  "session_id": "01a2a23d-3eee-7322-8c63-ef2d6e318b51",
+  "turn_id": "01a2a23d-3f78-7190-82b2-84d1a2c14f44",
+  "transcript_path": "/Users/me/.codex/sessions/2026/12/23/rollout-2026-12-23T15-00-52-01a2a23d-3eee-7322-8c63-ef2d6e318b51.jsonl",
+  "cwd": "/Users/me/project",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "stand-in",
+  "permission_mode": "bypassPermissions",
+  "prompt": "Add the probe item."
+}

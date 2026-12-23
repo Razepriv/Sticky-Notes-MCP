@@ -1,0 +1,48 @@
+{
+  "session_id": "ac21be68-41b7-4950-adf1-ae077bcda0ba",
+  "transcript_path": "/Users/me/.claude/projects/-Users-me-project/ac21be68-41b7-4950-adf1-ae077bcda0ba.jsonl",
+  "cwd": "/Users/me/project",
+  "scratchpad_dir": "/private/tmp/claude-501/-Users-me-project/407238289636/scratchpad",
+  "prompt_id": "1b0645f9-8b42-4be4-a3e9-29985063d4ed",
+  "permission_mode": "default",
+  "agent_id": "ad6a492501965327e",
+  "agent_type": "general-purpose",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PermissionRequest",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "touch made-by-helper.txt",
+    "description": "Change to working directory and create empty file"
+  },
+  "permission_suggestions": [
+    {
+      "type": "addRules",
+      "rules": [
+        {
+          "toolName": "Bash",
+          "ruleContent": "touch made-by-helper.txt"
+        }
+      ],
+      "behavior": "allow",
+      "destination": "localSettings"
+    },
+    {
+      "type": "addDirectories",
+      "directories": [
+        "/Users/me/project"
+      ],
+      "destination": "session"
+    },
+    {
+      "type": "setMode",
+      "mode": "acceptEdits",
+      "destination": "session"
+    }
+  ]
+}

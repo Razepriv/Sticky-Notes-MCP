@@ -35,15 +35,16 @@ struct HookTests {
         #expect(try note.titles() == ["Other", "Create proposal"])
     }
 
-    @Test func permissionWaitsTenSecondsThenCoversTheChatsOtherItem() throws {
+    @Test func codexPermissionWaitsTenSecondsThenCoversTheChatsOtherItem() throws {
         let note = try Note()
-        try note.addFromTool(.review, "Check the page", to: chatA)
-        try note.hook("PermissionRequest", ["tool_name": "Bash"])
+        let chat = Chat(agent: .codex, id: chatA.id, folder: chatA.folder)!
+        try note.addFromTool(.review, "Check the page", to: chat)
+        try note.hook("PermissionRequest", ["tool_name": "Bash"], chat: chat)
         note.wait(9)
         #expect(try note.titles() == ["Check the page"])
         note.wait(1)
         #expect(try note.titles() == ["Allow Bash?"])
-        try note.hook("PostToolUse", ["tool_name": "Bash", "tool_response": "done"])
+        try note.hook("PostToolUse", ["tool_name": "Bash", "tool_response": "done"], chat: chat)
         #expect(try note.titles() == ["Check the page"])
     }
 
@@ -52,6 +53,7 @@ struct HookTests {
         let note = try Note()
         try note.hook("PermissionRequest", ["tool_name": tool])
         note.wait(60)
+        try note.hook("Notification", ["notification_type": "permission_prompt"])
         #expect(try note.titles().isEmpty)
     }
 

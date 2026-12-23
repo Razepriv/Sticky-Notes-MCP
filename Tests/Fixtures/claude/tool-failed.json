@@ -1,0 +1,25 @@
+{
+  "session_id": "92c0540a-95a1-456d-9b8f-42c23116dfb6",
+  "transcript_path": "/Users/me/.claude/projects/-Users-me-project/92c0540a-95a1-456d-9b8f-42c23116dfb6.jsonl",
+  "cwd": "/Users/me/project",
+  "scratchpad_dir": "/private/tmp/claude-501/-Users-me-project/212417319764/scratchpad",
+  "prompt_id": "d6131da8-dd57-44af-b807-f0fd8c7eef58",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUseFailure",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "touch /Users/me/missing/a",
+    "description": "Touch file in nonexistent folder path"
+  },
+  "tool_use_id": "toolu_01Kguh8qB33t5NFj2H9cTfrq",
+  "error": "Exit code 1\ntouch: /Users/me/missing/a: No such file or directory",
+  "is_interrupt": false,
+  "duration_ms": 210
+}

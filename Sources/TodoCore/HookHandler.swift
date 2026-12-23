@@ -14,48 +14,122 @@ public struct HookHandler {
         self.agent = agent
     }
 
+    public static let eventNames: Set<String> = [
+        "UserPromptSubmit", "PermissionRequest", "Notification", "PostToolUse", "PostToolUseFailure", "Stop",
+        "Interrupt",
+    ]
+
     public func handle(_ input: Data) throws {
         guard let event = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
               let name = event["hook_event_name"] as? String, let session = event["session_id"] as? String,
               let chat = Chat(agent: agent, id: session, folder: event["cwd"] as? String ?? "") else {
             throw HookError(description: "event is missing its name or a valid session ID")
         }
+        let wantsName = try store.transaction { try apply(name, event, to: chat) }
+        // Saved first and outside the transaction: searching a transcript can take longer than a hook has.
+        guard wantsName else { return }
+        var chatName = savedName(event)
+        if name == "UserPromptSubmit" {
+            chatName = chatName ?? ChatName.fallback(folder: chat.folder, prompt: event["prompt"] as? String ?? "")
+        }
+        if let chatName { try store.rename(chat: chat, to: chatName) }
+    }
+
+    /// Makes the event's changes, and says whether the chat's name should be looked up.
+    private func apply(_ name: String, _ event: [String: Any], to chat: Chat) throws -> Bool {
         // The app started this run and records the result itself.
-        if try store.hasItem(chat: chat, kinds: [.question], state: .continuing) { return }
+        if try store.hasItem(chat: chat, kinds: [.question], state: .continuing) {
+            if name == "PostToolUse" { _ = try attachItem(event, to: chat) }
+            return false
+        }
+        let tool = event["tool_name"] as? String ?? "a tool"
+        let subagent = (event["agent_id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
 
         switch name {
         case "UserPromptSubmit":
-            let prompt = event["prompt"] as? String ?? ""
-            try store.startTurn(chat: chat, name: savedName(event)
-                ?? ChatName.fallback(folder: chat.folder, prompt: prompt))
-            try store.clear([.permission, .question, .review], chat: chat)
+            let automatic = isAutomatic(event["prompt"] as? String ?? "")
+            try store.startTurn(chat: chat, name: nil, restarting: !automatic)
+            if automatic { return false }
+            try store.clear([.question, .review], chat: chat)
+            try store.clearPermissions(.mainAgent, chat: chat)
 
         case "PermissionRequest":
-            let tool = event["tool_name"] as? String ?? "a tool"
-            if isOwnTool(tool) { return }
-            try updateName(event, chat: chat)
-            try store.add(Draft(kind: .permission, title: "Allow \(tool)?"), chat: chat)
+            if isOwnTool(tool) { return false }
+            try store.addPermission(request(for: tool, event), tool: tool, subagent: subagent, chat: chat)
 
-        case "PostToolUse":
-            try store.clear([.permission], chat: chat)
-            if isOwnTool(event["tool_name"] as? String ?? ""), let id = Self.itemID(in: event["tool_response"]) {
-                try updateName(event, chat: chat)
-                try store.attach(itemID: id, to: chat)
-            }
+        case "Notification":
+            guard agent == .claude, event["notification_type"] as? String == "permission_prompt" else { return false }
+            try store.revealPermissions(chat: chat)
+            return false
+
+        case "PostToolUse", "PostToolUseFailure":
+            try store.clearPermissions(.tool(tool, subagent: subagent), chat: chat)
+            return try name == "PostToolUse" && attachItem(event, to: chat)
 
         case "Stop":
-            try updateName(event, chat: chat)
-            try store.clear([.permission], chat: chat)
-            let length = try store.endTurn(chat: chat) ?? 0
-            let hasItem = try store.hasItem(chat: chat, kinds: [.question, .review], state: .open)
-            if length >= Store.longTurn, !hasItem {
-                let message = event["last_assistant_message"] as? String ?? ""
-                let firstLine = message.split(whereSeparator: \.isNewline).first.map(String.init)
-                try store.add(Draft(kind: .review, title: firstLine ?? "Finished working", details: message), chat: chat)
+            if isPaused(event) {
+                try store.clearPermissions(.mainAgent, chat: chat)
+            } else {
+                try finishTurn(event, chat: chat)
             }
 
-        default: break
+        case "Interrupt":
+            try store.clearPermissions(.all, chat: chat)
+            _ = try store.endTurn(chat: chat)
+            return false
+
+        default:
+            return false
         }
+        return true
+    }
+
+    private func finishTurn(_ event: [String: Any], chat: Chat) throws {
+        try store.clearPermissions(.all, chat: chat)
+        let length = try store.endTurn(chat: chat) ?? 0
+        let hasItem = try store.hasItem(chat: chat, kinds: [.question, .review], state: .open)
+        guard length >= Store.longTurn, !hasItem else { return }
+        let message = event["last_assistant_message"] as? String ?? ""
+        let firstLine = message.split(whereSeparator: \.isNewline).map(String.init).first(where: \.isVisible)
+        try store.add(Draft(kind: .review, title: firstLine ?? "Finished working", details: message), chat: chat)
+    }
+
+    private func request(for tool: String, _ event: [String: Any]) -> Draft {
+        switch (agent, tool) {
+        case (.claude, "AskUserQuestion"):
+            let input = event["tool_input"] as? [String: Any]
+            let first = (input?["questions"] as? [[String: Any]])?.first?["question"] as? String
+            let question = first.flatMap { $0.isVisible ? $0 : nil }
+            return Draft(kind: .permission, title: question ?? "Answer a question", question: question)
+        case (.claude, "ExitPlanMode"):
+            return Draft(kind: .permission, title: "Review the plan")
+        default:
+            return Draft(kind: .permission, title: "Allow \(tool)?")
+        }
+    }
+
+    /// Claude also submits prompts of its own, and only their beginnings tell them apart.
+    private func isAutomatic(_ prompt: String) -> Bool {
+        let text = prompt.drop(while: \.isWhitespace)
+        let beginnings = ["<task-notification", "<agent-message", "<cross-session-message",
+                          "Another Claude session sent a message:"]
+        return agent == .claude && beginnings.contains { text.hasPrefix($0) }
+    }
+
+    /// Claude stops while a subagent or workflow is still working, and carries on when it reports back.
+    private func isPaused(_ event: [String: Any]) -> Bool {
+        let tasks = event["background_tasks"] as? [[String: Any]] ?? []
+        return agent == .claude && tasks.contains {
+            ["subagent", "workflow"].contains($0["type"] as? String) && $0["status"] as? String == "running"
+        }
+    }
+
+    private func attachItem(_ event: [String: Any], to chat: Chat) throws -> Bool {
+        let addTools = ["mcp__todo-note__add_item", "mcp__todo_note__add_item"]
+        guard let tool = event["tool_name"] as? String, addTools.contains(tool),
+              let id = Self.itemID(in: event["tool_response"]) else { return false }
+        try store.attach(itemID: id, to: chat)
+        return true
     }
 
     /// The text `add_item` returns. Agents wrap tool results differently, so the ID is found by its marker.
@@ -74,11 +148,8 @@ public struct HookHandler {
     }
 
     private func savedName(_ event: [String: Any]) -> String? {
-        guard agent == .claude, let path = event["transcript_path"] as? String else { return nil }
-        return ChatName.fromClaudeTranscript(at: path)
-    }
-
-    private func updateName(_ event: [String: Any], chat: Chat) throws {
-        if let name = savedName(event) { try store.rename(chat: chat, to: name) }
+        guard agent == .claude else { return nil }
+        if let title = (event["session_title"] as? String).flatMap(ChatName.clean) { return title }
+        return (event["transcript_path"] as? String).flatMap(ChatName.fromClaudeTranscript)
     }
 }

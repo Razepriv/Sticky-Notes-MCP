@@ -2,6 +2,8 @@ import Foundation
 
 public final class Store {
     public static let permissionDelay: TimeInterval = 10
+    /// How long a request must have waited before Claude's notification shows it.
+    public static let notificationDelay: TimeInterval = 5
     public static let longTurn: TimeInterval = 120
     public static let keepClosedItems: TimeInterval = 30 * 24 * 60 * 60
 
@@ -19,23 +21,33 @@ public final class Store {
             close(open(path, O_CREAT | O_WRONLY, 0o600))
         }
         db = try Database(path: path)
-        try db.retryingWhileBusy { try db.run("PRAGMA journal_mode=WAL") }
+        _ = try db.retryingWhileBusy { try db.run("PRAGMA journal_mode=WAL") }
         try createTables()
     }
 
     private func createTables() throws {
-        try db.run("""
-            CREATE TABLE IF NOT EXISTS items (
-              id TEXT PRIMARY KEY, kind TEXT NOT NULL, agent TEXT NOT NULL, chat_id TEXT,
-              folder TEXT NOT NULL, title TEXT NOT NULL, question TEXT, details TEXT, prompt TEXT,
-              link TEXT, source TEXT NOT NULL, state TEXT NOT NULL, marker TEXT,
-              created_at REAL NOT NULL, updated_at REAL NOT NULL, closed_at REAL)
-            """)
-        try db.run("""
-            CREATE TABLE IF NOT EXISTS chats (
-              agent TEXT NOT NULL, chat_id TEXT NOT NULL, chat_name TEXT, folder TEXT NOT NULL,
-              turn_started_at REAL, last_event_at REAL NOT NULL, PRIMARY KEY (agent, chat_id))
-            """)
+        // Checked first, so that opening an existing note never needs the write lock.
+        guard try db.run("PRAGMA user_version").first?["user_version"]?.double == 0 else { return }
+        try transaction {
+            try db.run("""
+                CREATE TABLE IF NOT EXISTS items (
+                  id TEXT PRIMARY KEY, kind TEXT NOT NULL, agent TEXT NOT NULL, chat_id TEXT,
+                  folder TEXT NOT NULL, title TEXT NOT NULL, question TEXT, details TEXT, prompt TEXT,
+                  link TEXT, source TEXT NOT NULL, state TEXT NOT NULL, marker TEXT,
+                  created_at REAL NOT NULL, updated_at REAL NOT NULL, closed_at REAL,
+                  tool_name TEXT, subagent_id TEXT, visible_at REAL)
+                """)
+            try db.run("""
+                CREATE TABLE IF NOT EXISTS chats (
+                  agent TEXT NOT NULL, chat_id TEXT NOT NULL, chat_name TEXT, folder TEXT NOT NULL,
+                  turn_started_at REAL, last_event_at REAL NOT NULL, PRIMARY KEY (agent, chat_id))
+                """)
+            try db.run("PRAGMA user_version = 1")
+        }
+    }
+
+    public func transaction<T>(_ body: () throws -> T) throws -> T {
+        try db.transaction(body)
     }
 
     // MARK: Adding
@@ -45,9 +57,9 @@ public final class Store {
         try insert(draft, agent: agent, chatID: nil, folder: folder.folderPath, source: .tool)
     }
 
-    /// Saves an item from a hook, replacing the chat's current one.
+    /// Saves a question or review from a hook, replacing the chat's current one.
     public func add(_ draft: Draft, chat: Chat) throws {
-        try db.transaction {
+        try transaction {
             try clearOpen(slot(of: draft.kind), chat: chat)
             _ = try insert(draft, agent: chat.agent, chatID: chat.id, folder: chat.folder, source: .hook)
         }
@@ -55,7 +67,7 @@ public final class Store {
 
     /// Links an item to the chat it came from and applies the one-item-per-chat rules.
     public func attach(itemID: String, to chat: Chat) throws {
-        try db.transaction {
+        try transaction {
             let match = try db.run(
                 "SELECT kind, title FROM items WHERE id = ? AND agent = ? AND chat_id IS NULL",
                 [.text(itemID), .text(chat.agent.rawValue)]).first
@@ -76,7 +88,7 @@ public final class Store {
                 try clearOpen(slot(of: kind), chat: chat)
             }
             try db.run("""
-                UPDATE items SET chat_id = ?, folder = ?, created_at = coalesce(?, created_at), updated_at = ?
+                UPDATE items SET chat_id = ?, folder = coalesce(nullif(?, ''), folder), created_at = coalesce(?, created_at), updated_at = ?
                 WHERE id = ?
                 """, [.text(chat.id), .text(chat.folder), createdAt.map(Value.real) ?? .null,
                       .real(timestamp), .text(itemID)])
@@ -97,22 +109,32 @@ public final class Store {
         try clearOpen(kinds.filter { $0 != .todo }, chat: chat)
     }
 
+    /// Also forgets chats that have no items left and have been quiet as long.
     public func deleteOldItems() throws {
-        try db.run("DELETE FROM items WHERE closed_at < ?", [.real(timestamp - Self.keepClosedItems)])
+        let cutoff = Value.real(timestamp - Self.keepClosedItems)
+        try transaction {
+            try db.run("DELETE FROM items WHERE closed_at < ?", [cutoff])
+            try db.run("""
+                DELETE FROM chats WHERE last_event_at < ? AND NOT EXISTS (
+                  SELECT 1 FROM items WHERE items.agent = chats.agent AND items.chat_id = chats.chat_id)
+                """, [cutoff])
+        }
     }
 
     // MARK: Reading
 
     /// What the note shows, in order.
     public func visibleItems() throws -> [Item] {
-        let items = try select("WHERE items.state IN ('open', 'continuing')").filter {
-            $0.kind != .permission || now().timeIntervalSince($0.createdAt) >= Self.permissionDelay
-        }
-        // A permission request covers the chat's other status item until it is answered.
-        let covered = Set(items.filter { $0.kind == .permission }.map { "\($0.agent) \($0.chatID ?? "")" })
+        let items = try select("""
+            WHERE items.state IN ('open', 'continuing')
+              AND (items.kind != 'permission' OR items.visible_at <= ?) ORDER BY items.created_at, items.rowid
+            """, [.real(timestamp)])
+        // A chat shows one permission request at a time, and it covers the chat's other status item.
+        var asking = Set<String>()
+        let oneEach = items.filter { $0.kind != .permission || asking.insert($0.chatKey).inserted }
         let order: [Kind] = [.permission, .question, .review, .todo]
-        return items
-            .filter { [.permission, .todo].contains($0.kind) || !covered.contains("\($0.agent) \($0.chatID ?? "")") }
+        return oneEach
+            .filter { [.permission, .todo].contains($0.kind) || !asking.contains($0.chatKey) }
             .sorted { (order.firstIndex(of: $0.kind)!, $0.createdAt) < (order.firstIndex(of: $1.kind)!, $1.createdAt) }
     }
 
@@ -132,33 +154,41 @@ public final class Store {
 
     var timestamp: Double { now().timeIntervalSince1970 }
 
-    /// Questions and reviews share one slot per chat. Permission requests have their own.
+    /// Questions and reviews share one slot per chat. Permission requests are handled by `addPermission`.
     private func slot(of kind: Kind) -> [Kind] {
         switch kind {
-        case .permission: [.permission]
         case .question, .review: [.question, .review]
-        case .todo: []
+        case .permission, .todo: []
         }
     }
 
     private func clearOpen(_ kinds: [Kind], chat: Chat) throws {
-        for kind in kinds {
-            try db.run("""
-                UPDATE items SET state = 'cleared', updated_at = ?, closed_at = ?
-                WHERE agent = ? AND chat_id = ? AND kind = ? AND state = 'open'
-                """, [.real(timestamp), .real(timestamp), .text(chat.agent.rawValue), .text(chat.id),
-                      .text(kind.rawValue)])
-        }
+        for kind in kinds { try clearOpen(kind, chat: chat) }
     }
 
-    private func insert(_ draft: Draft, agent: Agent, chatID: String?, folder: String, source: Source) throws -> String {
+    func clearOpen(_ kind: Kind, chat: Chat, and condition: String = "1", _ values: [Value] = []) throws {
+        try db.run("""
+            UPDATE items SET state = 'cleared', updated_at = ?, closed_at = ?
+            WHERE agent = ? AND chat_id = ? AND kind = ? AND state = 'open' AND \(condition)
+            """, [.real(timestamp), .real(timestamp), .text(chat.agent.rawValue), .text(chat.id),
+                  .text(kind.rawValue)] + values)
+    }
+
+    func insert(_ draft: Draft, agent: Agent, chatID: String?, folder: String, source: Source,
+                tool: String? = nil, subagent: String? = nil, visibleAt: Double? = nil) throws -> String {
         let id = UUID().uuidString.lowercased()
+        // A hook event without a folder takes the one already known for the chat.
         try db.run("""
             INSERT INTO items (id, kind, agent, chat_id, folder, title, question, details, prompt, link,
-              source, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
-            """, [.text(id), .text(draft.kind.rawValue), .text(agent.rawValue), Value(chatID), .text(folder),
+              source, state, created_at, updated_at, tool_name, subagent_id, visible_at)
+            VALUES (?, ?, ?, ?, coalesce(nullif(?, ''),
+              (SELECT folder FROM chats WHERE agent = ? AND chat_id = ?), ''),
+              ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)
+            """, [.text(id), .text(draft.kind.rawValue), .text(agent.rawValue), Value(chatID),
+                  .text(folder), .text(agent.rawValue), Value(chatID),
                   .text(draft.title), Value(draft.question), Value(draft.details), Value(draft.prompt),
-                  Value(draft.link), .text(source.rawValue), .real(timestamp), .real(timestamp)])
+                  Value(draft.link), .text(source.rawValue), .real(timestamp), .real(timestamp),
+                  Value(tool), Value(subagent), visibleAt.map(Value.real) ?? .null])
         return id
     }
 
@@ -171,6 +201,8 @@ public final class Store {
 }
 
 extension Item {
+    var chatKey: String { "\(agent) \(chatID ?? "")" }
+
     init?(_ row: [String: Value]) {
         guard let id = row["id"]?.string, let kind = row["kind"]?.string.flatMap(Kind.init),
               let agent = row["agent"]?.string.flatMap(Agent.init), let folder = row["folder"]?.string,
@@ -181,6 +213,7 @@ extension Item {
                   chatName: row["chat_name"]?.string, folder: folder, title: title,
                   question: row["question"]?.string, details: row["details"]?.string,
                   prompt: row["prompt"]?.string, link: row["link"]?.string, source: source, state: state,
-                  marker: row["marker"]?.string, createdAt: Date(timeIntervalSince1970: createdAt))
+                  marker: row["marker"]?.string, createdAt: Date(timeIntervalSince1970: createdAt),
+                  toolName: row["tool_name"]?.string)
     }
 }

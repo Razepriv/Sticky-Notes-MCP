@@ -1,0 +1,33 @@
+{
+  "session_id": "3094ee5f-b9b3-4d59-b212-56998f13d007",
+  "transcript_path": "/Users/me/.claude/projects/-Users-me-project/3094ee5f-b9b3-4d59-b212-56998f13d007.jsonl",
+  "cwd": "/Users/me/project",
+  "prompt_id": "d7801b54-43d3-4d45-8843-ce1cafffed7a",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "mcp__todo-note__add_item",
+  "tool_input": {
+    "kind": "review",
+    "title": "Probe",
+    "folder": "/Users/me/project"
+  },
+  "tool_response": [
+    {
+      "type": "text",
+      "text": "Added to the note. [todo-note-item:33333333-3333-4333-8333-333333333333]"
+    }
+  ],
+  "tool_use_id": "toolu_01DwUeshft3VLbqAkbKYtKtV",
+  "duration_ms": 4,
+  "mcp_server": {
+    "name": "todo-note",
+    "source": "dynamic"
+  }
+}
