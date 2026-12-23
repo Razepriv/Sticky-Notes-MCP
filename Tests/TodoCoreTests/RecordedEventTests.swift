@@ -225,4 +225,62 @@ struct RecordedEventTests {
         try send("claude/stop", ["last_assistant_message": message])
         #expect(try note.titles() == [title])
     }
+
+    /// What is still open, shown or not.
+    func open() throws -> [String] {
+        try note.store.items(folder: "/Users/me/project", state: .open).map(\.title)
+    }
+
+    @Test func aDeniedRequestThatClaudeCarriesOnFromClearsAtStop() throws {
+        try send("claude/prompt")
+        try send("claude/permission-request")
+        try waitForNotification()
+        #expect(try note.titles() == ["Allow Bash?"])
+        try send("claude/stop")
+        #expect(try open().isEmpty)
+    }
+
+    @Test func stopClearsASubagentsRequestToo() throws {
+        try send("claude/helper-permission-request")
+        try waitForNotification()
+        try send("claude/stop")
+        #expect(try open().isEmpty)
+    }
+
+    @Test func aPausedStopClearsOnlyTheMainAgentsRequest() throws {
+        try send("claude/permission-request", ["tool_name": "Read"])
+        try send("claude/helper-permission-request")
+        try send("claude/stop-while-helper-runs")
+        #expect(try open() == ["Allow Bash?"])
+    }
+
+    @Test func yourPromptClearsTheMainAgentsRequest() throws {
+        try send("claude/permission-request")
+        try waitForNotification()
+        try send("claude/prompt")
+        #expect(try open().isEmpty)
+    }
+
+    @Test(arguments: ["claude/permission-denied", "claude/stopped-by-user"])
+    func interruptClearsASubagentsRequestToo(interrupt: String) throws {
+        try send("claude/helper-permission-request")
+        try waitForNotification()
+        try send(interrupt)
+        #expect(try open().isEmpty)
+    }
+
+    @Test func codexHasNoAutomaticPrompts() throws {
+        let session = try #require(try load("codex/prompt")["session_id"] as? String)
+        let codex = try #require(Chat(agent: .codex, id: session, folder: "/Users/me/project"))
+        try note.addFromTool(.question, "Deploy now?", to: codex)
+        try send("codex/prompt", ["prompt": "<task-notification>\nWhat is this?"])
+        #expect(try note.titles().isEmpty)
+    }
+
+    @Test func aPromptWithoutAFolderKeepsTheChatsFolder() throws {
+        try send("claude/prompt")
+        try send("claude/prompt", without: ["cwd"])
+        #expect(try note.store.db.run("SELECT folder FROM chats").first?["folder"]?.string == "/Users/me/project")
+    }
+
 }
