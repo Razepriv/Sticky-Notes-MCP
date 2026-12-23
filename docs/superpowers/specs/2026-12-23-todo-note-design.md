@@ -207,10 +207,12 @@ For `question` items with a known chat, the app also continues the agent once th
 
 | Outcome | Result |
 |---|---|
-| Succeeds | Becomes a `review` item with the agent's reply as its details, unless the agent added an item itself during the run |
+| Succeeds | Becomes a `review` item with the agent's reply as its details, unless the agent added a `question` or `review` itself during the run, even one you have closed since |
 | Fails, or runs over 30 minutes | Is stopped, returns as the original question marked "Couldn't continue," and the chat opens. If the chat has a newer item by then, that one stays instead |
 | App quits, or you reply in the chat, during the 5 seconds | Nothing is sent |
 | App quits while it is running | The agent is stopped. The item returns as `open`, marked "Couldn't confirm it finished." After a crash, the same happens at the next launch. |
+
+A chat is continued for one question at a time. If you approve another one in the same chat meanwhile, it stays crossed off, with **Undo**, until the first is done.
 
 The agent runs with your normal permission settings. The app never passes a flag that skips permissions. Nobody can answer a permission pop-up during such a run, so if the agent needs one, its reply says so.
 
