@@ -125,6 +125,7 @@ The app needs to change an item only if it is still what the user saw, to finish
 - Consumes: part 1's `Store`, `Item`, `Draft`, `Chat`, and in tests `Note`, `chatA`, `chatB`
 - Produces:
   - `Store.move(_ itemID: String, from: ItemState, to: ItemState, marker: String? = nil) throws -> Bool` replaces `setState`
+  - `Store.startRun(_ itemID: String) throws -> Bool` (added in review: at most one run per chat)
   - `Store.finishRun(_ itemID: String, reply: String) throws`
   - `Store.failRun(_ itemID: String, marker: String) throws`
   - `Store.failAllRuns(marker: String) throws`
@@ -1161,6 +1162,25 @@ struct ContinueTests {
         #expect(await app.until { app.model.refresh(); return app.model.items.first?.marker == "Couldn't continue" })
     }
 
+    @Test func aSecondQuestionWaitsUntilTheChatIsFree() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"echo start >> "$ARGS"; until [ -e "$ARGS.go" ]; do sleep 0.05; done; echo end >> "$ARGS""#)
+        _ = try approve(in: app)
+        #expect(await app.until { app.text("args") == "start\n" })
+
+        let second = try app.add(.question, "And this?", question: "This too?")
+        app.model.approve(second)
+        app.wait(60)
+        #expect(try app.state(second) == .open)
+        #expect(app.model.approvals[second.id] != nil)
+
+        _ = FileManager.default.createFile(atPath: app.folder.appending(path: "args.go").path, contents: nil)
+        #expect(await app.until { app.model.refresh(); return app.text("args") == "start\nend\nstart\nend\n" })
+        #expect(await app.until { app.model.refresh(); return app.model.items.first?.kind == .review })
+        #expect(try app.state(second) == .approved)
+        #expect(app.model.items.count == 1)
+    }
+
     @Test func quittingStopsTheAgentAndItsChildren() async throws {
         let app = try App()
         try app.standIn(for: .claude, #"sleep 60 & echo $! > "$ARGS"; wait"#)
@@ -1423,12 +1443,13 @@ final class NoteModel {
         refresh()
     }
 
+    /// Tried again a second later if it doesn't work, for example because the chat is still busy with another
+    /// question. If the user has answered in the chat since, `refresh` forgets the approval.
     private func finish(_ id: String, _ approval: Approval) {
-        approvals[id] = nil
         guard let item = items.first(where: { $0.id == id }) else { return }
         update { store in
-            // False if the user has answered in the chat since. Then there is nothing left to approve.
-            guard try store.move(id, from: .open, to: approval.continuesAgent ? .continuing : .approved) else { return }
+            guard try approval.continuesAgent ? store.startRun(id) : store.move(id, from: .open, to: .approved) else { return }
+            approvals[id] = nil
             if approval.continuesAgent { runs[id] = Task { await continueAgent(item) } }
         }
     }
@@ -1506,7 +1527,7 @@ final class NoteModel {
 - [ ] **Step 3: Run the tests**
 
 Run: `swift build --build-tests --disable-sandbox`, then `swift test --skip-build --disable-sandbox --filter AppTests`
-Expected: `26 tests in 4 suites passed`, without warnings.
+Expected: `27 tests in 4 suites passed`, without warnings.
 
 - [ ] **Step 4: Commit**
 
@@ -1735,17 +1756,17 @@ struct ItemRow: View {
             box
             Button { model.open(item) } label: { text }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(item.title). \(item.origin), \(item.status)")
+                .accessibilityLabel(Text(verbatim: "\(item.title). \(item.origin), \(item.status)"))
                 .accessibilityHint(item.kind == .todo ? "Shows details" : "Opens the chat")
             if isApproved {
-                Button("Undo") { model.undo(item) }.buttonStyle(PaperButton()).accessibilityLabel("Undo approving \(item.title)")
+                Button("Undo") { model.undo(item) }.buttonStyle(PaperButton()).accessibilityLabel(Text(verbatim: "Undo approving \(item.title)"))
             } else if item.hasMore {
                 Button { model.detailID = item.id } label: {
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
                         .frame(width: 16, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Details of \(item.title)")
+                .accessibilityLabel(Text(verbatim: "Details of \(item.title)"))
             }
         }
         .padding(.vertical, 5)
@@ -1763,8 +1784,8 @@ struct ItemRow: View {
             .buttonStyle(.plain)
             .padding(.top, 2)
             .help(model.willContinue(item) ? "Approve, and tell \(item.agent.name) to go ahead" : "Approve")
-            .accessibilityLabel(model.willContinue(item)
-                ? "Approve \(item.title), and tell \(item.agent.name) to go ahead" : "Approve \(item.title)")
+            .accessibilityLabel(Text(verbatim: model.willContinue(item)
+                ? "Approve \(item.title), and tell \(item.agent.name) to go ahead" : "Approve \(item.title)"))
         } else {
             Color.clear.frame(width: 15, height: 15)
         }
@@ -1891,7 +1912,7 @@ struct DetailView: View {
 - [ ] **Step 3: Run the tests**
 
 Run: `swift build --build-tests --disable-sandbox`, then `swift test --skip-build --disable-sandbox --filter AppTests`
-Expected: `29 tests in 5 suites passed`, without warnings.
+Expected: `30 tests in 5 suites passed`, without warnings.
 
 - [ ] **Step 4: Look at it**
 
@@ -2585,7 +2606,7 @@ final class ConnectWindow {
 - [ ] **Step 3: Run the tests**
 
 Run: `swift build --build-tests --disable-sandbox`, then `swift test --skip-build --disable-sandbox --filter AppTests`
-Expected: `40 tests in 7 suites passed`, without warnings.
+Expected: `41 tests in 7 suites passed`, without warnings.
 
 - [ ] **Step 4: Try the real commands with a throwaway home folder**
 
@@ -3042,7 +3063,7 @@ app.run()
 - [ ] **Step 3: Run all tests, one group per process**
 
 Run: `swift build --build-tests --disable-sandbox`, then at the same time `swift test --skip-build --disable-sandbox --filter` with `TodoCoreTests`, `HelperTests`, and `AppTests`
-Expected: `90 tests in 8 suites`, `19 tests in 2 suites`, and `45 tests in 8 suites` passed, without warnings.
+Expected: `97 tests in 8 suites`, `19 tests in 2 suites`, and `46 tests in 8 suites` passed, without warnings.
 
 - [ ] **Step 4: Write the build script**
 
