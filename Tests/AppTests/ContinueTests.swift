@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import Testing
 import TodoCore
 @testable import TodoNote
@@ -91,7 +92,142 @@ struct ContinueTests {
         app.model.approve(toDo)
         await app.model.quit()
         #expect(try app.state(question) == .open)
+        #expect(try app.store.items(folder: question.folder).first { $0.id == question.id }?.marker == nil)
         #expect(try app.state(toDo) == .approved)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(app.text("args") == nil)
+    }
+
+    @Test func aReplyDuringARunTakesBackTheWaitingApproval() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"echo start >> "$ARGS"; until [ -e "$ARGS.go" ]; do sleep 0.05; done; echo end >> "$ARGS"; echo "Sent it.""#)
+        let running = try approve(in: app)
+        #expect(await app.until { app.text("args") == "start\n" })
+
+        let waiting = try app.add(.question, "And this?", question: "This too?")
+        app.model.approve(waiting)
+        try app.hook("UserPromptSubmit", ["prompt": "No, don't"])
+        app.model.refresh()
+        #expect(app.model.approvals[waiting.id] == nil)
+
+        _ = FileManager.default.createFile(atPath: app.folder.appending(path: "args.go").path, contents: nil)
+        // The chat got a question after this run, so its reply is not added as a review.
+        #expect(await app.until { (try? app.state(running)) == .approved })
+        try await Task.sleep(for: .milliseconds(300))
+        app.model.refresh()
+        #expect(try app.state(waiting) == .cleared)
+        #expect(app.model.approvals.isEmpty)
+        #expect(app.text("args") == "start\nend\n")
+    }
+
+    @Test func aCoveredQuestionIsSentOnlyOnceItsRequestIsCleared() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"echo ran >> "$ARGS"; echo "Sent it.""#)
+        app.settings.continuesAfterApprove = true
+        let question = try app.add(.question, "Send it?", question: "Send it?")
+        app.model.approve(question)
+        try app.hook("PermissionRequest", ["tool_name": "Bash"])
+        app.time += 5
+        try app.hook("Notification", ["notification_type": "permission_prompt", "message": "Allow Bash?"])
+        app.wait(10)
+        #expect(app.model.approvals[question.id] != nil)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(app.text("args") == nil)
+
+        try app.hook("PostToolUse", ["tool_name": "Bash"])
+        #expect(await app.until { app.model.refresh(); return app.model.items.first?.kind == .review })
+        #expect(app.text("args") == "ran\n")
+        #expect(try app.state(question) == .approved)
+    }
+
+    @Test func aResultThatCannotBeSavedIsSavedLater() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"until [ -e "$ARGS.go" ]; do sleep 0.05; done; echo "Sent it.""#)
+        _ = try approve(in: app)
+
+        // A second connection holds the database, so the finished run cannot be saved.
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(app.folder.appending(path: "items.sqlite").path, &handle) == SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        #expect(sqlite3_exec(handle, "BEGIN EXCLUSIVE", nil, nil, nil) == SQLITE_OK)
+        _ = FileManager.default.createFile(atPath: app.folder.appending(path: "args.go").path, contents: nil)
+        #expect(await app.until { app.model.notice != nil })
+
+        #expect(sqlite3_exec(handle, "COMMIT", nil, nil, nil) == SQLITE_OK)
+        app.model.refresh()
+        #expect(app.model.items.first?.kind == .review)
+        #expect(app.model.notice == nil)
+    }
+
+    @Test func turningTheToggleOffBeforeTheUndoTimeOnlyClosesTheQuestion() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"echo ran >> "$ARGS""#)
+        app.settings.continuesAfterApprove = true
+        let item = try app.add(.question, "Send it?", question: "Send it?")
+        app.model.approve(item)
+        app.wait(2)
+        app.settings.continuesAfterApprove = false
+        app.wait(4)
+        #expect(try app.state(item) == .approved)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(app.text("args") == nil)
+    }
+
+    @Test func turningTheToggleOnAfterTheClickNeverSends() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"echo ran >> "$ARGS""#)
+        app.settings.continuesAfterApprove = false
+        let item = try app.add(.question, "Send it?", question: "Send it?")
+        app.model.approve(item)
+        app.wait(2)
+        app.settings.continuesAfterApprove = true
+        app.wait(4)
+        #expect(try app.state(item) == .approved)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(app.text("args") == nil)
+    }
+
+    @Test func aSecondClickChangesNeitherTheTimeNorTheChoice() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"echo ran >> "$ARGS""#)
+        app.settings.continuesAfterApprove = false
+        let item = try app.add(.question, "Send it?", question: "Send it?")
+        app.model.approve(item)
+        app.wait(4)
+        app.settings.continuesAfterApprove = true
+        app.model.approve(item)
+        app.wait(1)
+        #expect(try app.state(item) == .approved)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(app.text("args") == nil)
+    }
+
+    @Test func undoingAnApprovalThatWouldContinueTheAgentSendsNothing() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"echo ran >> "$ARGS""#)
+        app.settings.continuesAfterApprove = true
+        let item = try app.add(.question, "Send it?", question: "Send it?")
+        app.model.approve(item)
+        app.wait(4)
+        app.model.undo(item)
+        app.wait(10)
+        #expect(app.model.items == [item])
+        #expect(try app.state(item) == .open)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(app.text("args") == nil)
+    }
+
+    @Test func afterQuitNothingNewStarts() async throws {
+        let app = try App()
+        try app.standIn(for: .claude, #"echo ran >> "$ARGS""#)
+        app.settings.continuesAfterApprove = true
+        let item = try app.add(.question, "Send it?", question: "Send it?")
+        await app.model.quit()
+        app.model.approve(item)
+        app.wait(10)
+        #expect(try app.state(item) == .open)
+        #expect(app.model.approvals.isEmpty)
+        try await Task.sleep(for: .milliseconds(300))
         #expect(app.text("args") == nil)
     }
 

@@ -47,6 +47,11 @@ public struct HookHandler {
         // The app started this run and records the result itself.
         if try store.hasItem(chat: chat, kinds: [.question], state: .continuing) {
             if name == "PostToolUse" { _ = try attachItem(event, to: chat) }
+            // A reply typed in the chat takes back an approval that still waits there. The running question is
+            // not open, so the clear leaves it alone. The app's own messages arrive with nothing else open.
+            if name == "UserPromptSubmit", !isAutomatic(event["prompt"] as? String ?? "") {
+                try store.clear([.question, .review], chat: chat)
+            }
             return false
         }
         let tool = event["tool_name"] as? String ?? "a tool"

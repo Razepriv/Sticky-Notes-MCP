@@ -145,4 +145,32 @@ struct RunTests {
         #expect(try !note.store.startRun(id))
         #expect(try note.store.visibleItems().first?.state == .open)
     }
+
+    /// The running question, and a second one the agent asked meanwhile, which the user has approved.
+    private func runningWithAWaitingQuestion(_ note: Note) throws -> (running: String, waiting: String) {
+        let running = try continuing(note)
+        try note.addFromTool(.question, "Which address?", to: chatA)
+        let waiting = try #require(try note.store.visibleItems().first { $0.title == "Which address?" }?.id)
+        return (running, waiting)
+    }
+
+    private func state(of id: String, _ note: Note) throws -> ItemState? {
+        try note.store.items(folder: chatA.folder).first { $0.id == id }?.state
+    }
+
+    @Test func aReplyDuringARunClearsTheWaitingQuestionAndNotTheRunningOne() throws {
+        let note = try Note()
+        let (running, waiting) = try runningWithAWaitingQuestion(note)
+        try note.hook("UserPromptSubmit", ["prompt": "No, don't"])
+        #expect(try state(of: waiting, note) == .cleared)
+        #expect(try state(of: running, note) == .continuing)
+    }
+
+    @Test func anAutomaticPromptDuringARunClearsNothing() throws {
+        let note = try Note()
+        let (running, waiting) = try runningWithAWaitingQuestion(note)
+        try note.hook("UserPromptSubmit", ["prompt": "<task-notification>done</task-notification>"])
+        #expect(try state(of: waiting, note) == .open)
+        #expect(try state(of: running, note) == .continuing)
+    }
 }

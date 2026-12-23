@@ -39,7 +39,7 @@ struct NoteModelTests {
         #expect(app.model.waitingCount == 1)
     }
 
-    @Test func replyingInTheChatDuringTheUndoTimeWins() throws {
+    @Test func replyingInTheChatDuringTheUndoTimeWins() async throws {
         let app = try App()
         app.settings.continuesAfterApprove = true
         try app.standIn(for: .claude, #"echo ran > "$ARGS""#)
@@ -51,7 +51,25 @@ struct NoteModelTests {
         #expect(app.model.items.isEmpty)
         #expect(app.model.approvals.isEmpty)
         #expect(try app.state(item) == .cleared)
+        // Real time, so that a run started by mistake has a chance to show itself.
+        try await Task.sleep(for: .milliseconds(300))
         #expect(app.text("args") == nil)
+    }
+
+    @Test func aReviewCoveredByARequestStillClosesOnTime() throws {
+        let app = try App()
+        let item = try app.add(.review, "Check it")
+        // Claude reveals a request once it is 5 seconds old. The request covers the review from then on.
+        try app.hook("PermissionRequest", ["tool_name": "Bash"])
+        app.time += 1
+        app.model.approve(item)
+        app.time += 4
+        try app.hook("Notification", ["notification_type": "permission_prompt", "message": "Allow Bash?"])
+        app.model.refresh()
+        #expect(app.model.items.map(\.kind) == [.permission])
+        app.wait(1)
+        #expect(try app.state(item) == .approved)
+        #expect(app.model.approvals.isEmpty)
     }
 
     @Test func permissionRequestsCannotBeApprovedButCanBeDismissed() throws {

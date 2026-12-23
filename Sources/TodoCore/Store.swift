@@ -151,6 +151,11 @@ public final class Store {
                           [.text(folder.folderPath)] + (state.map { [.text($0.rawValue)] } ?? []))
     }
 
+    /// The state of one item, or nil if the note has no item with that ID. Covered items count as they are.
+    public func state(of itemID: String) throws -> ItemState? {
+        try select("WHERE items.id = ?", [.text(itemID)]).first?.state
+    }
+
     func hasItem(chat: Chat, kinds: [Kind], state: ItemState) throws -> Bool {
         try select("WHERE items.agent = ? AND items.chat_id = ? AND items.state = ?",
                    [.text(chat.agent.rawValue), .text(chat.id), .text(state.rawValue)])

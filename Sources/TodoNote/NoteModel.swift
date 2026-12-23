@@ -8,11 +8,19 @@ final class NoteModel {
     static let undoTime: TimeInterval = 5
     static let runLimit: TimeInterval = 30 * 60
     static let shortList = 6
+    static let interrupted = "Couldn't confirm it finished"
+    static let failed = "Couldn't continue"
 
     struct Approval: Equatable {
         let date: Date
-        /// The choice made when the user clicked, whatever the setting is by the time the undo has passed.
+        /// The choice made when the user clicked. The setting may change before the undo time has passed.
         let continuesAgent: Bool
+    }
+
+    /// How a run ended. It is kept until the database has taken it.
+    private enum Outcome {
+        case reply(String)
+        case failure(String)
     }
 
     private(set) var items: [Item] = []
@@ -29,6 +37,12 @@ final class NoteModel {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var store: Store?
     @ObservationIgnored private var runs: [String: Task<Void, Never>] = [:]
+    /// Run results by item ID, until the database has taken them.
+    @ObservationIgnored private var outcomes: [String: Outcome] = [:]
+    /// Set once the runs a crash left behind are cleaned up. No approval is finished before that.
+    @ObservationIgnored private var isCleanedUp = false
+    /// Set by `quit`. Nothing new starts after it.
+    @ObservationIgnored private var isQuitting = false
 
     init(folder: URL, settings: Settings, desktop: any Desktop = MacDesktop(), now: @escaping () -> Date = Date.init) {
         self.folder = folder
@@ -43,25 +57,39 @@ final class NoteModel {
 
     // MARK: Reading
 
+    /// Reads the note. The cleanup of runs left by a crash, and any saving that failed, is tried again by `refresh`.
     func start() {
-        update { store in
-            try store.failAllRuns(marker: "Couldn't confirm it finished")
-            try store.deleteOldItems()
-        }
         refresh()
     }
 
     /// Runs once a second. Reading a handful of rows costs less than working out whether they changed.
     func refresh() {
-        for (id, approval) in approvals where now() >= approval.date + Self.undoTime { finish(id, approval) }
+        guard !isQuitting else { return }
         update { store in
-            let latest = try store.visibleItems()
-            let open = Set(latest.filter { $0.state == .open }.map(\.id))
-            // An item that was cleared or replaced in the meantime is no longer the one the user approved.
-            if !approvals.keys.allSatisfy(open.contains) { approvals = approvals.filter { open.contains($0.key) } }
-            if latest != items { items = latest }
-            if let detailID, !latest.contains(where: { $0.id == detailID }) { self.detailID = nil }
+            if !isCleanedUp {
+                try store.failAllRuns(marker: Self.interrupted)
+                try store.deleteOldItems()
+                isCleanedUp = true
+            }
+            try saveOutcomes(store)
+            try readNote(store)
+            let due = approvals.filter { now() >= $0.value.date + Self.undoTime }
+            guard !due.isEmpty else { return }
+            for (id, approval) in due { try finish(id, approval, store) }
+            try readNote(store)
         }
+    }
+
+    /// Reads what the note shows. An approval is forgotten only when its item is no longer open. A covered
+    /// item is still open, so its approval stays.
+    private func readNote(_ store: Store) throws {
+        let latest = try store.visibleItems()
+        let shown = Set(latest.map(\.id))
+        for id in Array(approvals.keys) where !shown.contains(id) {
+            if try store.state(of: id) != .open { approvals[id] = nil }
+        }
+        if latest != items { items = latest }
+        if let detailID, !latest.contains(where: { $0.id == detailID }) { self.detailID = nil }
     }
 
     /// Every use of the database goes through here, so a damaged file is replaced wherever it is noticed.
@@ -92,7 +120,8 @@ final class NoteModel {
     // MARK: Approving
 
     func approve(_ item: Item) {
-        guard item.kind != .permission, item.state == .open else { return }
+        // A second click changes nothing: it must not restart the time or change the choice.
+        guard !isQuitting, item.kind != .permission, item.state == .open, approvals[item.id] == nil else { return }
         approvals[item.id] = Approval(date: now(), continuesAgent: willContinue(item))
         detailID = nil
     }
@@ -110,39 +139,63 @@ final class NoteModel {
         refresh()
     }
 
-    /// Tried again a second later if it doesn't work, for example because the chat is still busy with another
-    /// question. If the user has answered in the chat since, `refresh` forgets the approval.
-    private func finish(_ id: String, _ approval: Approval) {
-        guard let item = items.first(where: { $0.id == id }) else { return }
-        update { store in
-            guard try approval.continuesAgent ? store.startRun(id) : store.move(id, from: .open, to: .approved) else { return }
+    /// Finishes an approval whose time has passed. One that continues the agent is sent only if the setting is
+    /// still on, and only while its item is visible: a covered question waits until the request is answered.
+    /// Otherwise the item is closed at once. If the chat is busy with another question, the approval waits
+    /// and is tried again a second later. If the user has answered in the chat since, `readNote` forgets it.
+    private func finish(_ id: String, _ approval: Approval, _ store: Store) throws {
+        if approval.continuesAgent && settings.continuesAfterApprove {
+            guard let item = items.first(where: { $0.id == id }), try store.startRun(id) else { return }
             approvals[id] = nil
-            if approval.continuesAgent { runs[id] = Task { await continueAgent(item) } }
+            runs[id] = Task { await continueAgent(item) }
+        } else {
+            try store.move(id, from: .open, to: .approved)
+            approvals[id] = nil
         }
     }
 
     private func continueAgent(_ item: Item) async {
+        let outcome: Outcome
         do {
             let command = try item.agent.continuing(item, searchPath: settings.searchPath)
-            let reply = try await command.run(limit: Self.runLimit)
-            update { try $0.finishRun(item.id, reply: reply) }
+            outcome = .reply(try await command.run(limit: Self.runLimit))
         } catch {
-            let isQuitting = Task.isCancelled
-            update {
-                try $0.failRun(item.id, marker: isQuitting ? "Couldn't confirm it finished" : "Couldn't continue")
-            }
-            if !isQuitting { openChat(item) }
+            let wasStopped = Task.isCancelled
+            outcome = .failure(wasStopped ? Self.interrupted : Self.failed)
+            if !wasStopped { openChat(item) }
         }
         runs[item.id] = nil
+        outcomes[item.id] = outcome
+        update { try saveOutcomes($0) }
     }
 
-    /// Saves approvals that only close an item. Ones that would continue an agent stay open, and running agents stop.
+    /// Saves run results. A result leaves the list only once the database has taken it, so a busy database
+    /// delays it instead of losing it.
+    private func saveOutcomes(_ store: Store) throws {
+        for (id, outcome) in outcomes {
+            switch outcome {
+            case .reply(let reply): try store.finishRun(id, reply: reply)
+            case .failure(let marker): try store.failRun(id, marker: marker)
+            }
+            outcomes[id] = nil
+        }
+    }
+
+    /// Stops the runs and saves what they produce. Approvals that only close their item are saved now. Ones that
+    /// would continue an agent are dropped, so nothing is sent, and their items stay open.
     func quit() async {
-        for (id, approval) in approvals where !approval.continuesAgent { finish(id, approval) }
+        isQuitting = true
+        update { store in
+            for (id, approval) in approvals where !approval.continuesAgent {
+                try store.move(id, from: .open, to: .approved)
+                approvals[id] = nil
+            }
+        }
         approvals = [:]
         let running = Array(runs.values)
         for run in running { run.cancel() }
         for run in running { await run.value }
+        update { try saveOutcomes($0) }
     }
 
     // MARK: Opening

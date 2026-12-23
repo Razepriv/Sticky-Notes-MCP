@@ -165,7 +165,7 @@ struct RecordedEventTests {
         #expect(try note.titles() == [title])
     }
 
-    @Test func anItemAddedWhileContinuingIsAttachedAndNothingElseChanges() throws {
+    @Test func anItemAddedWhileContinuingIsAttachedAndAUserPromptClearsOnlyIt() throws {
         try note.addFromTool(.question, "Send it?", to: chat)
         let continuing = try #require(try note.store.visibleItems().first?.id)
         try note.store.move(continuing, from: .open, to: .continuing)
@@ -176,11 +176,16 @@ struct RecordedEventTests {
         try send("claude/permission-request")
         try waitForNotification()
 
+        // The user's own prompt takes back the open review, so only the running question is still shown.
         let items = try note.store.visibleItems()
-        #expect(items.map(\.id) == [continuing, added])
-        #expect(items.map(\.state) == [.continuing, .open])
-        #expect(items.map(\.chatID) == [chat.id, chat.id])
-        #expect(items.map(\.chatName) == [nil, nil])
+        #expect(items.map(\.id) == [continuing])
+        #expect(items.map(\.state) == [.continuing])
+        #expect(items.map(\.chatID) == [chat.id])
+        #expect(items.map(\.chatName) == [nil])
+        let review = try #require(try note.store.items(folder: chat.folder).first { $0.id == added })
+        #expect(review.id == added)
+        #expect(review.state == .cleared)
+        #expect(review.chatID == chat.id)
     }
 
     @Test(arguments: ["mcp__todo-note__list_items", "mcp__other__add_item"])
