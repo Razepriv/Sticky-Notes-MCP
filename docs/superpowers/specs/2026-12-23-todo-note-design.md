@@ -231,7 +231,7 @@ For `review` and `todo` items, and questions with no known chat, Approve works t
 
 The hooks to add are every event in the [Hooks](#hooks) table. Codex stops an `Interrupt` hook after 1 second unless it is given more, so that one gets a timeout of 3 seconds.
 
-If a settings file cannot be read as valid JSON, the app changes nothing and says so. Disconnect removes only Todo Note's own entries. Codex asks you to review new hooks with `/hooks`, so the app reminds you to do that.
+If a settings file cannot be read as valid JSON, the app changes nothing and says so. Disconnect removes only Todo Note's own entries. If a step fails after the first change, the window says what failed, shows "Partly connected", and names the copies. Connect then finishes the job, and Disconnect takes everything out. Disconnect always takes the hooks out, even if the agent's command is gone. Codex asks you to review new hooks with `/hooks`, so the app reminds you to do that.
 
 ## Privacy and safety
 
