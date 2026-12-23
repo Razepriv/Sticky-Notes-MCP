@@ -1,7 +1,7 @@
 # Todo Note: version one design
 
 Date: 2026-12-23
-Status: waiting for review
+Status: approved. Part 1 (the engine) is built.
 Working name: **Todo Note** (app), `todo-note` (helper)
 
 ## Summary
@@ -58,7 +58,7 @@ The helper ships inside the app at `TodoNote.app/Contents/Helpers/todo-note`. Th
 
 ## Data
 
-Database: `~/Library/Application Support/TodoNote/items.sqlite`, in WAL mode so several helpers can write at once. The app checks for changes once a second using `PRAGMA data_version`.
+Database: `~/Library/Application Support/TodoNote/items.sqlite`, in WAL mode so several helpers can write at once. The app reads the note once a second. That is a handful of rows, and it also makes a Codex request appear on time, which changes nothing in the database.
 
 ### Items
 
@@ -121,7 +121,7 @@ Both [Claude Code](https://code.claude.com/docs/en/hooks.md) and [Codex](https:/
 | `Notification` of type `permission_prompt` (Claude only) | Shows the chat's requests that have been waiting for at least 5 seconds. If its message names the tool of one of them, only that one. |
 | `PostToolUse`, `PostToolUseFailure` (Claude only) | Clears the `permission` item for the same tool and subagent. |
 | `PostToolUse`, `add_item` only | Also attaches the chat ID to the new item (see below). |
-| `Stop` | Clears any `permission` item. If the turn took 2 minutes or more and the chat has no open `question` or `review`, adds a `review` item titled with the first line of its last message that has text. |
+| `Stop` | Clears any `permission` item. If the turn took 2 minutes or more, the chat has no open `question` or `review`, and it got none during the turn that you have already dealt with, adds a `review` item titled with the first line of its last message that has text. |
 | `Stop` while a subagent or workflow is still running (Claude only) | Clears only `permission` items that did not come from a subagent. The turn goes on until the last one has reported back. |
 | `Interrupt` | Clears any `permission` item and forgets the turn. This is sent when you stop the agent, or deny a request in a way that ends its turn. |
 
@@ -154,7 +154,7 @@ An MCP server is not reliably told which chat called it. Codex does not document
 
 Based on the approved sketch: body `#FEF49C`, top bar `#F7E15A`, border `#C9B53A`, text `#412402`, Geneva 13 with the system font as fallback. It is 240 points wide and grows with its content. It looks the same in light and dark mode.
 
-Each row has an approve box (except `permission` items, see Approve), the title, and a smaller line with the agent, the chat name, and the status ("needs your yes," "needs permission," "needs your answer" for a question dialog, "ready to review," or "to do"). An arrow appears when there is more to show. An empty note says "Nothing waiting."
+Each row has an approve box (except `permission` items, see Approve), the title, and a smaller line with the agent and the status ("needs your yes," "needs permission," "needs your answer" for a question dialog, "ready to review," or "to do"). Except on to-dos, the chat's name is on a line of its own, because in the Claude app it is how you find the chat. An arrow appears when there is more to show, and always on `permission` items. An empty note says "Nothing waiting."
 
 ### Actions
 
@@ -177,7 +177,7 @@ It shows the title, question, details, chat name, and folder. Depending on the i
 - **Open in terminal** (Claude only): runs `claude --resume <chat_id>` in the item's folder
 - **Copy prompt**, below the full prompt
 - **Show file** or **Open link**: files are revealed in Finder, not opened, and links show their full address first
-- **Approve** (not on `permission` items)
+- **Approve**, or on `permission` items **Dismiss**, which takes the item off the note without answering it. If a chat is closed for good while a request waits, nothing else would ever clear it.
 
 ### Menu
 
@@ -195,7 +195,7 @@ The app has no Dock icon. In "Menu bar only," the note opens from a menu bar ico
 
 ### Toggle off
 
-The row is crossed off, with **Undo** for 5 seconds, then disappears. The item is saved as `approved`.
+The row is crossed off, with **Undo** for 5 seconds, then disappears. Only then is the item saved as `approved`. If you quit the app during those seconds, it is saved at once. If you reply in the chat during them, the item is cleared as usual.
 
 ### Toggle on
 
@@ -207,12 +207,12 @@ For `question` items with a known chat, the app also continues the agent once th
 
 | Outcome | Result |
 |---|---|
-| Succeeds | Becomes a `review` item with the agent's reply as its details |
-| Fails, or runs over 30 minutes | Is stopped, returns as the original question marked "Couldn't continue," and the chat opens |
-| App quits during the 5 seconds | Returns as `open`; nothing is sent |
+| Succeeds | Becomes a `review` item with the agent's reply as its details, unless the agent added an item itself during the run |
+| Fails, or runs over 30 minutes | Is stopped, returns as the original question marked "Couldn't continue," and the chat opens. If the chat has a newer item by then, that one stays instead |
+| App quits, or you reply in the chat, during the 5 seconds | Nothing is sent |
 | App quits while it is running | The agent is stopped. The item returns as `open`, marked "Couldn't confirm it finished." After a crash, the same happens at the next launch. |
 
-The agent runs with your normal permission settings. The app never passes a flag that skips permissions.
+The agent runs with your normal permission settings. The app never passes a flag that skips permissions. Nobody can answer a permission pop-up during such a run, so if the agent needs one, its reply says so.
 
 For `review` and `todo` items, and questions with no known chat, Approve works the same whether the toggle is on or off.
 
@@ -220,10 +220,10 @@ For `review` and `todo` items, and questions with no known chat, Approve works t
 
 **Connect agents…** has a Connect and a Disconnect button for each agent.
 
-1. The app finds `claude` and `codex` using your login shell and remembers their locations and `PATH`.
+1. The app asks your login shell for its `PATH`, remembers it, and finds `claude` and `codex` there.
 2. It shows the exact changes it will make and waits for you to confirm.
 3. It copies each file it will edit to `<file>.bak-<timestamp>`.
-4. It adds the MCP server with the agent's own command: `claude mcp add --scope user` or `codex mcp add`.
+4. It adds the MCP server with the agent's own command: `claude mcp add --scope user` or `codex mcp add`. An earlier entry is removed first, because Claude refuses to add a name twice.
 5. It adds its hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, leaving everything else in place.
 6. It lets the agent use Todo Note's own two tools without asking each time. Otherwise every new item would trigger a permission pop-up. No other permission changes.
 
@@ -245,7 +245,7 @@ If a settings file cannot be read as valid JSON, the app changes nothing and say
 | Problem | What happens |
 |---|---|
 | Database is busy | The helper retries for up to 1 second, then logs it. A tool call returns a clear error to the agent. |
-| Database is damaged | The app renames it, starts a new one, and shows a notice. Helpers use the new one from their next call. |
+| Database is damaged | The app renames it to `items-damaged-<time>.sqlite`, starts a new one, and shows a notice. Helpers use the new one from their next call. |
 | Agent app is not installed | The click shows "Codex isn't installed" or "Claude isn't installed." |
 | `claude` or `codex` has moved | Continue fails as described above; Connect agents finds it again. |
 | Hook format changes | Unknown fields are ignored. Missing required fields are logged and the event is skipped. |
@@ -255,6 +255,7 @@ If a settings file cannot be read as valid JSON, the app changes nothing and say
 - A prompt from a schedule or `/loop` looks exactly like one you typed, so it clears the chat's question or review.
 - No event says that you granted a request. If you take longer than the delay to approve a slow command, its item stays until the command finishes. In Codex this also happens when you approve it immediately.
 - Two requests for the same tool by the same agent at once count as one, which has been waiting since the first.
+- If the app crashes while it is continuing an agent, that agent keeps running until it is done. Its item says "Couldn't confirm it finished."
 
 ## Test before building
 

@@ -67,3 +67,15 @@ Codex, again with the stand-in model, had its item linked and cleared. No errors
 - **Requests that never end:** if a chat is closed for good while a request waits, no event clears it. The app needs a way to dismiss it.
 - **A review you approve during a long turn** is followed by a second one when the turn ends.
 - **Connecting:** test the exact command the app writes, because a wrong one exits with code 64.
+
+## Checked while planning part 2
+
+These used throwaway settings and home folders. The Codex checks used the stand-in model.
+
+| Question | Result |
+|---|---|
+| Can `claude -p --resume <id>` run from another folder than the chat's? | Yes, and the messages go to the original chat, not to a copy. |
+| What does `codex exec` print? | Only the final reply on standard output. Everything else goes to standard error. |
+| What happens when a server is added twice? | `claude mcp add` fails with exit code 1. `codex mcp add` succeeds, but drops the line that lets its tools run without asking. |
+| Does Codex read hooks from `~/.codex/hooks.json` in the form the app writes? | Yes. An item was added and linked to its chat. |
+| Does the app keep its place while it grows, and sit on the right layer? | Yes: 3 (floating) when always on top, -1 (below normal windows) on the desktop. |
