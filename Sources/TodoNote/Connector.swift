@@ -18,6 +18,9 @@ struct Connector: Sendable {
 
     private var settings: AgentSettings { AgentSettings(agent: agent) }
 
+    /// For the agents' own commands: their settings-folder variables are removed, so they write to the files shown.
+    var environment: [String: String?] { ["HOME": home.path, "CLAUDE_CONFIG_DIR": nil, "CODEX_HOME": nil] }
+
     /// Where the hooks go. This app edits it.
     var hooksFile: URL { home.appending(path: agent == .claude ? ".claude/settings.json" : ".codex/hooks.json") }
     /// Where the agent's own command saves the MCP server.
@@ -25,6 +28,24 @@ struct Connector: Sendable {
 
     /// The heading of the note's section in Codex's file, as Codex writes it or with quotes around the name.
     private static let codexHeadings = ["[mcp_servers.todo-note]", "[mcp_servers.\"todo-note\"]"]
+    /// The line that lets Codex run the note's tools without asking, in the note's section.
+    private static let codexApproval = "default_tools_approval_mode = \"approve\""
+
+    /// The note's section in Codex's file: the index of its heading line, and the lines under it up to the next heading.
+    /// A comment behind the heading does not count as part of its name.
+    private static func codexSection(in text: String) -> (heading: Int, lines: ArraySlice<String>)? {
+        let lines = text.components(separatedBy: "\n")
+        guard let heading = lines.firstIndex(where: { codexHeadings.contains(headingName($0)) }) else { return nil }
+        return (heading, lines[(heading + 1)...].prefix { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("[") })
+    }
+
+    private static func headingName(_ line: String) -> String {
+        String(line.prefix { $0 != "#" }).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func codexApproved(in text: String) -> Bool {
+        codexSection(in: text)?.lines.contains { $0.trimmingCharacters(in: .whitespaces) == codexApproval } ?? false
+    }
 
     /// Whether the agent's own entry for the note is in its file. Throws if that file is not readable.
     func hasServer() throws -> Bool {
@@ -36,17 +57,17 @@ struct Connector: Sendable {
             }
             return (object["mcpServers"] as? [String: Any])?["todo-note"] != nil
         }
-        return text.components(separatedBy: "\n").contains {
-            Self.codexHeadings.contains($0.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
+        return Self.codexSection(in: text) != nil
     }
 
-    /// Connected when the hooks and the entry are both there. If the agent's file cannot be read, the hooks decide alone.
+    /// Connected when the hooks, the entry and, for Codex, the approval are all there. Anything in between is partly.
+    /// If the agent's file cannot be read, the hooks decide alone.
     var state: State {
         let hooks = (try? read(hooksFile)).map(settings.isPresent) ?? false
-        guard let server = try? hasServer() else { return hooks ? .connected : .notConnected }
-        if hooks != server { return .partly }
-        return hooks ? .connected : .notConnected
+        guard let entry = try? hasServer() else { return hooks ? .connected : .notConnected }
+        if !hooks && !entry { return .notConnected }
+        let approved = agent == .claude || Self.codexApproved(in: (try? read(serverFile)) ?? "")
+        return hooks && entry && approved ? .connected : .partly
     }
 
     private var addArguments: [String] {
@@ -61,7 +82,7 @@ struct Connector: Sendable {
 
     /// The lines name every command and both files that are copied, in the order they run.
     var connectingChanges: [String] {
-        var lines = [copyLine]
+        var lines = copyLines
         if (try? hasServer()) == true { lines.append(commandLine(removeArguments)) }
         lines.append(commandLine(addArguments))
         lines.append(settings.rule.map { "In \(shown(hooksFile)), allow \($0) without asking." }
@@ -72,14 +93,18 @@ struct Connector: Sendable {
 
     /// The lines name every command and both files that are copied, in the order they run.
     var disconnectingChanges: [String] {
-        var lines = [copyLine]
+        var lines = copyLines
         if (try? hasServer()) == true { lines.append(commandLine(removeArguments)) }
         lines.append("In \(shown(hooksFile)), take out Todo Note's own entries. Everything else stays.")
         return lines
     }
 
-    private var copyLine: String {
-        "First, copy \(shown(serverFile)) and \(shown(hooksFile)) next to each, named with .bak and the time."
+    /// Names the files that exist, which are the ones copied. Nothing is named when neither exists.
+    private var copyLines: [String] {
+        let existing = [serverFile, hooksFile].filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !existing.isEmpty else { return [] }
+        let originals = existing.count == 1 ? "the original" : "the originals"
+        return ["First, copy \(existing.map(shown).joined(separator: " and ")) next to \(originals), named with .bak and the time."]
     }
 
     private func commandLine(_ arguments: [String]) -> String {
@@ -122,7 +147,10 @@ struct Connector: Sendable {
             do { try await run(removeArguments) } catch { serverFailure = error }
         }
         do {
-            try write(settings.removing(from: read(hooksFile)), to: hooksFile)
+            // Written only if something changes: a file that was never there stays that way.
+            let current = try read(hooksFile)
+            let text = try settings.removing(from: current)
+            if text != current { try write(text, to: hooksFile) }
         } catch {
             throw stopped(error, copies: copies)
         }
@@ -173,16 +201,13 @@ struct Connector: Sendable {
     /// Codex has no command for this, so the approval goes under the note's heading. The heading must be a line of its
     /// own, and nothing is added if the note's section already has the approval.
     private func allowToolsInCodex() throws {
-        let approval = "default_tools_approval_mode = \"approve\""
-        var lines = try read(serverFile).components(separatedBy: "\n")
-        guard let heading = lines.firstIndex(where: {
-            Self.codexHeadings.contains($0.trimmingCharacters(in: .whitespacesAndNewlines))
-        }) else {
+        let text = try read(serverFile)
+        guard let section = Self.codexSection(in: text) else {
             throw Problem(description: "Todo Note is missing from \(shown(serverFile)).")
         }
-        let section = lines[(heading + 1)...].prefix(while: { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("[") })
-        guard !section.contains(where: { $0.trimmingCharacters(in: .whitespaces) == approval }) else { return }
-        lines.insert(approval, at: heading + 1)
+        guard !Self.codexApproved(in: text) else { return }
+        var lines = text.components(separatedBy: "\n")
+        lines.insert(Self.codexApproval, at: section.heading + 1)
         try write(lines.joined(separator: "\n"), to: serverFile)
     }
 
@@ -194,7 +219,7 @@ struct Connector: Sendable {
         }
         do {
             _ = try await Command(executable: executable, arguments: arguments, folder: home, searchPath: searchPath,
-                                  environment: ["HOME": home.path, "CLAUDE_CONFIG_DIR": nil, "CODEX_HOME": nil]).run(limit: 30)
+                                  environment: environment).run(limit: 30)
         } catch {
             throw Problem(description: "\(name) failed: \(error).")
         }

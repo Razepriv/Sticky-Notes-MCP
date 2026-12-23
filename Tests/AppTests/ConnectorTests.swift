@@ -137,7 +137,6 @@ struct ConnectorTests {
     private let claudeCommand = #"""
         FILE='.claude.json'
         echo "$*" >> "$ARGS"
-        echo "${CLAUDE_CONFIG_DIR-unset} ${CODEX_HOME-unset}" > "${ARGS%/*}/env"
         [ -e "${ARGS%/*}/fail-$2" ] && exit 1
         /usr/bin/python3 - "$HOME/$FILE" "$@" <<'PY'
         import json, os, sys
@@ -161,7 +160,6 @@ struct ConnectorTests {
     private let codexCommand = #"""
         FILE='.codex/config.toml'
         echo "$*" >> "$ARGS"
-        echo "${CLAUDE_CONFIG_DIR-unset} ${CODEX_HOME-unset}" > "${ARGS%/*}/env"
         [ -e "${ARGS%/*}/fail-$2" ] && exit 1
         /usr/bin/python3 - "$HOME/$FILE" "$@" <<'PY'
         import os, sys
@@ -240,16 +238,52 @@ struct ConnectorTests {
             """)
     }
 
-    @Test func theCommandsDoNotInheritTheirConfigVariables() async throws {
-        setenv("CLAUDE_CONFIG_DIR", "/elsewhere", 1)
-        setenv("CODEX_HOME", "/elsewhere", 1)
-        defer {
-            unsetenv("CLAUDE_CONFIG_DIR")
-            unsetenv("CODEX_HOME")
-        }
+    @Test func theCommandsDoNotInheritTheirConfigVariables() throws {
         let (app, connector) = try setUp(.claude)
-        try await connector.connect()
-        #expect(app.text("env") == "unset unset\n")
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        #expect(connector.environment.keys.contains("CLAUDE_CONFIG_DIR"))
+        #expect(connector.environment["CLAUDE_CONFIG_DIR"]! == nil)
+        #expect(connector.environment["CODEX_HOME"]! == nil)
+        #expect(connector.environment["HOME"]! == connector.home.path)
+    }
+
+    @Test func disconnectWithoutAHooksFileCreatesNone() async throws {
+        let (app, connector) = try setUp(.claude)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        try write("{}", to: connector.serverFile)
+        try await connector.disconnect()
+        #expect(!FileManager.default.fileExists(atPath: connector.hooksFile.path))
+    }
+
+    @Test func aCodexSectionWithoutTheApprovalIsOnlyPartlyConnected() async throws {
+        let (app, connector) = try setUp(.codex)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        try write("[mcp_servers.todo-note]\ncommand = \"x\"\n", to: connector.serverFile)
+        try write(try AgentSettings(agent: .codex).adding(helper: connector.helper, to: ""), to: connector.hooksFile)
+        #expect(connector.state == .partly)
+        try write("[mcp_servers.todo-note]\ndefault_tools_approval_mode = \"approve\"\ncommand = \"x\"\n", to: connector.serverFile)
+        #expect(connector.state == .connected)
+    }
+
+    @Test func aHeadingWithACommentBehindItIsFound() async throws {
+        let (app, connector) = try setUp(.codex)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        try write("[mcp_servers.todo-note] # mine\ndefault_tools_approval_mode = \"approve\"\ncommand = \"x\"\n", to: connector.serverFile)
+        try write(try AgentSettings(agent: .codex).adding(helper: connector.helper, to: ""), to: connector.hooksFile)
+        #expect(try connector.hasServer())
+        #expect(connector.state == .connected)
+        #expect(connector.disconnectingChanges.contains("Run: codex mcp remove todo-note"))
+    }
+
+    @Test func theCopyLineNamesOnlyTheFilesThatExist() throws {
+        let (app, connector) = try setUp(.codex)
+        defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
+        #expect(!connector.connectingChanges.contains { $0.hasPrefix("First, copy") })
+        #expect(!connector.disconnectingChanges.contains { $0.hasPrefix("First, copy") })
+        try write("{}", to: connector.hooksFile)
+        let line = try #require(connector.disconnectingChanges.first)
+        #expect(line.hasPrefix("First, copy ~/.codex/hooks.json"))
+        #expect(!line.contains("config.toml"))
     }
 
     @Test func connectingCodexTwiceKeepsItsToolsAllowedOnce() async throws {
