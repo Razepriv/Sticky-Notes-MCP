@@ -12,6 +12,14 @@
 
 **Part 2** (the note window, Approve, Continue, and Connect agents) gets its own plan after this one, because the results of Task 1 decide parts of it.
 
+## Changes made while building
+
+Reviews changed three things after this plan was written. The code in the repository is correct where it differs from the listings below.
+
+- **Task 2:** setting up a new database is retried for up to 1 second when it is busy.
+- **Task 3:** the search for a chat's name goes further back in long transcripts instead of stopping at 256 KB.
+- **Task 4:** `claimUnattachedItems` and its two tests are gone. The helper never guesses which chat an item came from.
+
 ## Global Constraints
 
 - Targets macOS 26 or later. Personal use on one Mac.
