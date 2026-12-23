@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import TodoCore
 
@@ -91,5 +92,24 @@ struct StoreTests {
         try note.store.setState(.approved, itemID: id)
         try note.store.setState(.open, itemID: id, marker: "Couldn't continue")
         #expect(try note.store.visibleItems().first?.marker == "Couldn't continue")
+    }
+}
+
+extension StoreTests {
+    @Test func severalStoresCanOpenAFreshFolderAtOnce() throws {
+        for _ in 0..<50 {
+            let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let failures = Mutex<[String]>([])
+            DispatchQueue.concurrentPerform(iterations: 6) { _ in
+                do {
+                    let store = try Store(folder: folder)
+                    _ = try store.add(Draft(kind: .todo, title: "Concurrent"), agent: .claude, folder: "/work")
+                } catch {
+                    failures.withLock { $0.append("\(error)") }
+                }
+            }
+            #expect(failures.withLock { $0 }.isEmpty)
+        }
     }
 }

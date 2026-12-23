@@ -19,7 +19,7 @@ public final class Store {
             close(open(path, O_CREAT | O_WRONLY, 0o600))
         }
         db = try Database(path: path)
-        try db.run("PRAGMA journal_mode=WAL")
+        try db.retryingWhileBusy { try db.run("PRAGMA journal_mode=WAL") }
         try createTables()
     }
 

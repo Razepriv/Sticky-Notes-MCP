@@ -58,6 +58,19 @@ final class Database {
         }
     }
 
+    /// Retries `body` while SQLite reports the database busy, for up to one second.
+    /// Some statements (such as changing the journal mode) ignore the busy timeout, so they need this.
+    func retryingWhileBusy<T>(_ body: () throws -> T) throws -> T {
+        let deadline = Date().addingTimeInterval(1)
+        while true {
+            do {
+                return try body()
+            } catch let error as DatabaseError where error.code & 0xFF == SQLITE_BUSY && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+        }
+    }
+
     /// Takes the write lock first, so two helpers cannot interleave a read and a write.
     func transaction<T>(_ body: () throws -> T) throws -> T {
         try run("BEGIN IMMEDIATE")
