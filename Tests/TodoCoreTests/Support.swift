@@ -20,4 +20,9 @@ final class Note {
         let id = try store.add(Draft(kind: kind, title: title, question: "OK?"), agent: chat.agent, folder: chat.folder)
         try store.attach(itemID: id, to: chat)
     }
+
+    func hook(_ name: String, _ fields: [String: Any] = [:], chat: Chat = chatA) throws {
+        let event = fields.merging(["hook_event_name": name, "session_id": chat.id, "cwd": chat.folder]) { $1 }
+        try HookHandler(store: store, agent: chat.agent).handle(JSONSerialization.data(withJSONObject: event))
+    }
 }
