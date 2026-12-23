@@ -258,6 +258,7 @@ If a settings file cannot be read as valid JSON, the app changes nothing and say
 - No event says that you granted a request. If you take longer than the delay to approve a slow command, its item stays until the command finishes. In Codex this also happens when you approve it immediately.
 - Two requests for the same tool by the same agent at once count as one, which has been waiting since the first.
 - If the app crashes while it is continuing an agent, that agent keeps running until it is done. Its item says "Couldn't confirm it finished."
+- Stopping an agent also stops what it started: politely first, and by force after 3 seconds. A program the agent put in a session of its own is out of reach, so only the agent can stop it.
 
 ## Test before building
 
