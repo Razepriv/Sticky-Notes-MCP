@@ -13,3 +13,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Five creatures that cross out, tear off and throw away finished items
 - Settings for paper, pin, pen, creature, sounds and start at login
 - A REST API for scripts on the same Mac, off by default
+- An icon, the identifier `io.github.razepriv.todo-note`, and `scripts/release.sh`, which makes a signed and notarized download
