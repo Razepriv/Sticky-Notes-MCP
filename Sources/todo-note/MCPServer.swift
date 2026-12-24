@@ -12,7 +12,7 @@ struct MCPServer {
         Todo Note is the user's sticky note. Call add_item when you finish work the user should check \
         (kind "review"), when you are blocked on an answer from the user (kind "question"), or when you find a \
         follow-up task for the user (kind "todo"). Do not add items for quick replies or routine steps. Use a \
-        short, specific title. Always pass your working folder. Questions and reviews clear when the user \
+        short, specific title. Always pass your working folder, and say in "for" who or what it is for if you know. Questions and reviews clear when the user \
         replies, and to-dos stay until the user closes them.
         """
 
@@ -59,7 +59,7 @@ struct MCPServer {
                 return ("question is required when kind is question.", true)
             }
             let draft = Draft(kind: kind, title: title, question: text("question"), details: text("details"),
-                              prompt: text("prompt"), link: text("link"))
+                              prompt: text("prompt"), link: text("link"), whom: text("for"))
             let droppedLink = text("link") != nil && draft.link == nil
             return withStore("add_item") { store in
                 let receipt = HookHandler.receipt(for: try store.add(draft, agent: agent, folder: folder))
@@ -119,6 +119,7 @@ struct MCPServer {
                                        ["question", "review", "todo"]),
                         "title": string("Short and specific, up to 80 characters."),
                         "folder": string("Absolute path of your working folder."),
+                        "for": string("Who or what this is for, such as a client, a person, or a product. Up to 60 characters. Leave it out if you don't know."),
                         "question": string("The exact question to answer. Required for kind question."),
                         "details": string("Anything the user needs to know before deciding."),
                         "prompt": string("For a todo: a complete prompt an agent could run to do it."),

@@ -48,11 +48,12 @@ final class MCPServerTests {
 
     @Test func addsAndListsAnItem() throws {
         let added = try call("add_item", ["kind": "question", "title": "Send proposal", "folder": "/work",
-                                          "question": "Send it to Acme?"])
+                                          "question": "Send it to Acme?", "for": "Acme"])
         #expect(!added.isError)
         let item = try #require(try store.visibleItems().first)
         #expect(added.text == HookHandler.receipt(for: item.id))
         #expect(item.question == "Send it to Acme?")
+        #expect(item.whom == "Acme")
 
         try store.move(item.id, from: .open, to: .approved)
         #expect(try call("list_items", ["folder": "/work", "state": "approved"]).text.contains("Send proposal"))

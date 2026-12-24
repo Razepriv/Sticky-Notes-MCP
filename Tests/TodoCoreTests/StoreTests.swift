@@ -20,6 +20,26 @@ struct StoreTests {
         #expect(item.chatID == nil)
     }
 
+    @Test func remembersWhomAnItemIsFor() throws {
+        let note = try Note()
+        try note.store.add(Draft(kind: .todo, title: "Offer", whom: "Acme"), agent: .claude, folder: "/work/site")
+        try note.store.add(Draft(kind: .todo, title: "Other", whom: " \n "), agent: .claude, folder: "/work/site")
+        #expect(try note.store.visibleItems().map(\.whom) == ["Acme", nil])
+        #expect(Draft(kind: .todo, title: "x", whom: String(repeating: "a", count: 90)).whom?.count == 60)
+    }
+
+    @Test func aNoteFromBeforeWhomIsKeptAndUpgraded() throws {
+        let note = try Note()
+        try note.store.add(Draft(kind: .todo, title: "Old"), agent: .claude, folder: "/work/site")
+        // As the first version left it.
+        try note.store.db.run("ALTER TABLE items DROP COLUMN whom")
+        try note.store.db.run("PRAGMA user_version = 1")
+        let upgraded = try Store(folder: note.folder, now: { note.time })
+        #expect(try upgraded.visibleItems().map(\.title) == ["Old"])
+        try upgraded.add(Draft(kind: .todo, title: "New", whom: "Acme"), agent: .claude, folder: "/work/site")
+        #expect(try Store(folder: note.folder, now: { note.time }).visibleItems().compactMap(\.whom) == ["Acme"])
+    }
+
     @Test func shortensLongTextInsteadOfRejectingIt() {
         let long = String(repeating: "a", count: 9_000)
         let draft = Draft(kind: .question, title: long, question: long, details: long, prompt: long)

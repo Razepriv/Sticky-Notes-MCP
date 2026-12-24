@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds TodoNote.app. With --install, also copies it to /Applications.
+# Builds TodoNote.app. With --install, also replaces /Applications/TodoNote.app with it.
 set -euo pipefail
 cd "${0:A:h}/.."
 
@@ -33,15 +33,42 @@ echo "Built $app"
 
 if [[ "${1:-}" == "--install" ]]; then
   installed=/Applications/TodoNote.app
+  folder=${installed:h}
+  staging=$folder/.TodoNote-new-$$.app
+  retired=$folder/.TodoNote-old-$$.app
+  installedNew=0
+  # Runs however the script ends. Once the new app is in place the old one is deleted; before that, the old one goes back.
+  cleanUp() {
+    if (( installedNew )); then
+      rm -rf "$retired"
+    elif [[ -e "$retired" && ! -e "$installed" ]]; then
+      mv "$retired" "$installed"
+    fi
+    rm -rf "$staging"
+  }
+  trap cleanUp EXIT
+  trap 'exit 1' INT TERM HUP
+
   if [[ -e "$installed" && "$(defaults read "$installed/Contents/Info" CFBundleIdentifier 2>/dev/null)" != local.todo-note ]]; then
     echo "$installed is a different app, so nothing was installed." >&2
     exit 1
   fi
-  # The app quits properly when it is asked to stop, and needs a moment if an agent is running.
-  if pkill -TERM -f "^$installed/Contents/MacOS/TodoNote"; then
-    for _ in {1..50}; do pgrep -f "^$installed/Contents/MacOS/TodoNote" > /dev/null || break; sleep 0.2; done
+  # Copied before anything that runs is stopped, so a failed copy leaves the old app running.
+  cp -R "$app" "$staging"
+
+  running() { pgrep -f "^$installed/Contents/MacOS/TodoNote" > /dev/null; }
+  if running; then
+    # The app quits properly when it is asked to stop. Stopping an agent can take 8 seconds.
+    pkill -TERM -f "^$installed/Contents/MacOS/TodoNote" || true
+    for _ in {1..75}; do running || break; sleep 0.2; done
+    if running; then
+      echo "$installed is still running after 15 seconds, so nothing was changed." >&2
+      exit 1
+    fi
   fi
-  rm -rf "$installed"
-  cp -R "$app" "$installed"
+  if [[ -e "$installed" ]]; then mv "$installed" "$retired"; fi
+  mv "$staging" "$installed"
+  installedNew=1
+  rm -rf "$retired"
   echo "Installed $installed"
 fi

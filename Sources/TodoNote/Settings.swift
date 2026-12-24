@@ -28,6 +28,24 @@ final class Settings {
     /// The `PATH` of the user's login shell, where `claude` and `codex` are found.
     var searchPath: String { didSet { defaults.set(searchPath, forKey: "searchPath") } }
 
+    /// The days on which the note was cleared, for example "2026-12-24". A year of them is kept.
+    var starDays: [String] { didSet { defaults.set(starDays, forKey: "starDays") } }
+
+    /// The colors, the paper, and the creature.
+    var look: Look {
+        didSet {
+            guard look != oldValue else { return }
+            defaults.set(try? JSONEncoder().encode(look), forKey: "look")
+            onLook()
+        }
+    }
+    @ObservationIgnored var onLook: () -> Void = {}
+    var hasSound: Bool { didSet { defaults.set(hasSound, forKey: "hasSound") } }
+    /// From 0 to 1.
+    var volume: Double { didSet { defaults.set(volume, forKey: "volume") } }
+    /// Whether the app has turned on Open at login once. After that it is the user's choice alone.
+    var hasSetLogin: Bool { didSet { defaults.set(hasSetLogin, forKey: "hasSetLogin") } }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         place = defaults.string(forKey: "place").flatMap(Place.init) ?? .onTop
@@ -36,5 +54,10 @@ final class Settings {
         let saved = defaults.array(forKey: "corner") as? [Double] ?? []
         corner = saved.count == 2 ? CGPoint(x: saved[0], y: saved[1]) : nil
         searchPath = defaults.string(forKey: "searchPath") ?? ""
+        starDays = defaults.stringArray(forKey: "starDays") ?? []
+        look = defaults.data(forKey: "look").flatMap { try? JSONDecoder().decode(Look.self, from: $0) } ?? Look()
+        hasSound = defaults.object(forKey: "hasSound") as? Bool ?? true
+        volume = min(1, max(0, defaults.object(forKey: "volume") as? Double ?? 0.5))
+        hasSetLogin = defaults.bool(forKey: "hasSetLogin")
     }
 }

@@ -26,7 +26,7 @@ It is for one person on one Mac. It has no accounts, no server, and no installer
 | Codex click | Opens the exact chat |
 | Approve | Closes the item; an optional toggle also tells the agent to continue |
 | Position | Your choice of three modes |
-| Look | Classic Mac Stickies |
+| Look | A real paper note you can handle (changed on 2026-12-24 from classic Mac Stickies) |
 | Running prompts | Version two |
 
 ## Architecture
@@ -152,9 +152,35 @@ An MCP server is not reliably told which chat called it. Codex does not document
 
 ### Look
 
-Based on the approved sketch: body `#FEF49C`, top bar `#F7E15A`, border `#C9B53A`, text `#412402`, Geneva 13 with the system font as fallback. It is 240 points wide and grows with its content. It looks the same in light and dark mode.
+Changed on 2026-12-24, when the user asked for a very realistic, interactive note. It is a sheet of yellow paper on a pad, held by a red pin, with a shadow, a curled corner, and pen handwriting (Bradley Hand for titles, Noteworthy for small and long text, the system font as fallback). It is 252 points wide and grows with its content. It looks the same in light and dark mode.
 
-Each row has an approve box (except `permission` items, see Approve), the title, and a smaller line with the agent and the status ("needs your yes," "needs permission," "needs your answer" for a question dialog, "ready to review," or "to do"). Except on to-dos, the chat's name is on a line of its own, because in the Claude app it is how you find the chat. An arrow appears when there is more to show, and always on `permission` items. An empty note says "Nothing waiting."
+The paper, the pin, and everything that leaves the note are drawn with Metal. The shader is compiled when the app starts, so building needs no Metal toolchain. On a Mac without Metal the note is plain yellow. Nothing is drawn while nothing moves.
+
+| Part | How it behaves |
+|---|---|
+| Pin | Click to pull it out (On the desktop) or push it in (Always on top). It is not there in Menu bar only. |
+| Drag | The note hangs from its pin and swings |
+| Approve | A pen ticks the box and crosses out the title. A ring beside **Undo** empties in 5 seconds. |
+| Approved | The line is torn off, crumpled, and falls to the bottom of the screen |
+| Roll up | The paper winds up into a tube |
+| Corner | Click it, or pull it, to peel the page off. The star chart is under the list, and the list is under the star chart. |
+| Flags | Red for a permission request, blue for a question, green for a review. The row says the same in words. |
+
+With **Reduce motion** on, nothing swings, falls, or peels. The corner then changes the page at once.
+
+Each row has an approve box (except `permission` items, see Approve), the title, and a smaller line with the agent and the status ("needs your yes," "needs permission," "needs your answer" for a question dialog, "ready to review," or "to do"). Except on to-dos, the chat's name is on a line of its own, because in the Claude app it is how you find the chat. An arrow appears when there is more to show, and always on `permission` items. An empty note says "Nothing waiting.", or "All clear!" with a star if today's star was earned.
+
+### Creature
+
+A plush creature sits on the paper's top edge. It crosses out an approved title with its pen, and after the undo time it tears the line off, crumples it, and throws it. It has one queue, so its moves never overlap. The approval is saved before the show starts, and a row leaves by itself after 10 seconds, so the show can never hold one up. With Reduce Motion it keeps still.
+
+### For whom
+
+Each row also shows who or what the item is for, if the agent said so (`for` in `add_item`), and the project and chat it came from.
+
+### Stars
+
+Clearing the note earns one foil star a day, however the last item went. The star chart shows this month. There are no points for each item, nothing for being quick, and no streak to lose: the note is for checking an agent's work, and a score would reward approving without looking. A note that is empty because its file was damaged earns nothing. The days are kept in the app's settings, for a year.
 
 ### Actions
 
@@ -165,6 +191,8 @@ Each row has an approve box (except `permission` items, see Approve), the title,
 | Click a to-do | Opens the mini dialog |
 | Click the arrow | Opens the mini dialog |
 | Click the approve box | Approves the item |
+| Click the pin | Switches between Always on top and On the desktop |
+| Click or pull the bottom right corner | Peels the page off |
 | Double-click the top bar | Rolls the note up to a strip reading "3 waiting" |
 | Drag the top bar | Moves the note; its position is remembered |
 | Right-click | Opens the menu |
@@ -184,7 +212,8 @@ It shows the title, question, details, chat name, and folder. Depending on the i
 - **Where it lives:** Always on top (default), On the desktop, or Menu bar only
 - **Continue after approve:** off by default
 - **Connect agents…**
-- **Open at login:** off by default
+- **Open at login:** turned on once, the first time the app runs from the Applications folder. After that it is the user's choice.
+- **Settings…:** paper color and type (plain, ruled, grid, dotted), pin and pen color, creature (cat, bunny, bear, frog, dragon, or nobody), its fur, outfit and name, sounds and volume, and the choices above
 - **Quit**
 
 The app has no Dock icon. In "Menu bar only," the note opens from a menu bar icon that shows the count. Rolling up applies to the other two modes.
@@ -287,7 +316,7 @@ Experiments that touch agent settings use a temporary project folder where possi
 ## Not in version one
 
 - **Running prompts.** This is version two, with these agreed defaults: the agent that added the item does the work, you can switch agents, you see and can edit the prompt before clicking Run, and files go to Downloads. Version one already stores prompts and can run an agent in the background, so version two builds on both.
-- Handwritten and pixel themes
+- Pixel theme, and star charts of earlier months
 - Other agents, such as Cursor
 - ChatGPT on the web, which cannot reach a local MCP server
 - Automatic checks on approve, such as whether tests passed

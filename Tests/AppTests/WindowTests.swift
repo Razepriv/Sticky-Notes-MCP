@@ -1,5 +1,6 @@
-import Foundation
+import AppKit
 import Testing
+import TodoCore
 @testable import TodoNote
 
 /// Where the note goes. Screen coordinates start at the bottom left.
@@ -30,6 +31,44 @@ struct WindowTests {
         #expect(origin(CGPoint(x: 1_900, y: 700)) == CGPoint(x: 1_760, y: 500))
         // Taller than the screen: the top bar is what has to stay in reach.
         #expect(origin(CGPoint(x: 100, y: 700), height: 900) == CGPoint(x: 100, y: -100))
+    }
+
+    @Test func aNoteDraggedOffTheLeftEdgeComesBackOntoItsScreen() {
+        #expect(origin(CGPoint(x: -50, y: 700)) == CGPoint(x: 0, y: 500))
+    }
+
+    @Test func aNoteHangingBelowTheScreenComesBackOntoIt() {
+        #expect(origin(CGPoint(x: 300, y: 50)) == CGPoint(x: 300, y: 0))
+    }
+
+    @Test func aNoteMostlyOnTheSecondScreenStaysThere() {
+        #expect(origin(CGPoint(x: 950, y: 700)) == CGPoint(x: 1_000, y: 500))
+    }
+
+    /// The window is made but never shown, so nothing appears on the screen.
+    @Test func theWindowGrowsAndShrinksWithTheNote() throws {
+        let app = try App()
+        let window = NoteWindow(model: app.model) { NSMenu() }
+        func height() -> CGFloat {
+            window.panel.layoutIfNeeded()
+            return window.panel.frame.height
+        }
+        let empty = height()
+        let items = try (1...4).map { try app.add(.todo, "Item \($0)") }
+        let full = height()
+        #expect(full > empty)
+        app.settings.isRolledUp = true
+        let rolled = height()
+        #expect(rolled < empty)
+        app.settings.isRolledUp = false
+        #expect(height() == full)
+        app.model.page = .stars
+        #expect(height() != full)
+        app.model.page = .list
+        for item in items { try app.store.move(item.id, from: .open, to: .cleared) }
+        app.model.refresh()
+        #expect(height() < full)
+        #expect(window.panel.frame.width == Style.width + Style.margins.leading + Style.margins.trailing)
     }
 
     @Test func remembersTheUsersChoices() throws {

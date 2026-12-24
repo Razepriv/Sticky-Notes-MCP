@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 /// The right-click menu. It is built each time it opens, so its check marks are always right.
 @MainActor
@@ -7,13 +6,17 @@ final class NoteMenu: NSObject {
     private let settings: Settings
     private let onPlace: () -> Void
     private let onConnect: () -> Void
+    private let onSettings: () -> Void
     private let onProblem: (String) -> Void
+    /// The menu made last, which is the one on screen if one is open.
+    private weak var lastMenu: NSMenu?
 
     init(settings: Settings, onPlace: @escaping () -> Void, onConnect: @escaping () -> Void,
-         onProblem: @escaping (String) -> Void) {
+         onSettings: @escaping () -> Void, onProblem: @escaping (String) -> Void) {
         self.settings = settings
         self.onPlace = onPlace
         self.onConnect = onConnect
+        self.onSettings = onSettings
         self.onProblem = onProblem
     }
 
@@ -27,10 +30,19 @@ final class NoteMenu: NSObject {
         menu.addItem(.separator())
         add("Continue after approve", #selector(toggleContinue), to: menu, isOn: settings.continuesAfterApprove)
         add("Connect agents…", #selector(connect), to: menu)
-        add("Open at login", #selector(toggleLogin), to: menu, isOn: SMAppService.mainApp.status == .enabled)
+        let login = add("Open at login", #selector(toggleLogin), to: menu, isOn: LoginItem.isOn)
+        // Waiting for the user to allow it in System Settings is shown as a mixed state.
+        if LoginItem.needsApproval { login.state = .mixed }
         menu.addItem(.separator())
+        add("Settings…", #selector(openSettings), to: menu)
         menu.addItem(withTitle: "Quit Todo Note", action: #selector(NSApplication.terminate), keyEquivalent: "")
+        lastMenu = menu
         return menu
+    }
+
+    /// Closes the menu if it is open, without animation, so that quitting is not kept waiting for it.
+    func closeOpenMenu() {
+        lastMenu?.cancelTrackingWithoutAnimation()
     }
 
     @discardableResult
@@ -51,15 +63,11 @@ final class NoteMenu: NSObject {
 
     @objc private func connect() { onConnect() }
 
+    @objc private func openSettings() { onSettings() }
+
     @objc private func toggleLogin() {
         do {
-            if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            } else {
-                try SMAppService.mainApp.register()
-                // macOS can ask the user to allow it first.
-                if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-            }
+            try LoginItem.set(!LoginItem.isOn)
         } catch {
             onProblem("Open at login couldn't be changed: \(error.localizedDescription)")
         }

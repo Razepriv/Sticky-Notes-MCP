@@ -1,24 +1,21 @@
 import SwiftUI
 import TodoCore
 
-/// Classic Mac Stickies. The colors are the same in light and dark mode.
+/// The note's sizes and handwriting. Its colors are in `Look`, and are the same in light and dark mode.
 enum Style {
-    static let paper = Color(hex: 0xFEF49C)
-    static let bar = Color(hex: 0xF7E15A)
-    static let border = Color(hex: 0xC9B53A)
-    static let ink = Color(hex: 0x412402)
-    static let faded = Color(hex: 0x633806)
-    static let width: CGFloat = 240
+    static let width: CGFloat = 252
+    /// Room around the paper for its shadow, the pin, the flags, a little swing, and the creature on its top edge.
+    static let margins = EdgeInsets(top: 80, leading: 24, bottom: 30, trailing: 24)
+    /// From the end of a row to the end of its flag, which sticks out 9 points from the paper.
+    static let flagReach: CGFloat = 23
+    /// How much of the screen above the paper the creature needs.
+    static let headroom: CGFloat = 54
+    static let listHeight: CGFloat = 560
 
-    /// Uses the system font by itself if Geneva is missing.
-    static func font(_ size: CGFloat) -> Font { .custom("Geneva", fixedSize: size) }
-}
-
-private extension Color {
-    init(hex: Int) {
-        self.init(.sRGB, red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255,
-                  blue: Double(hex & 0xFF) / 255)
-    }
+    /// Handwriting. Uses the system font by itself if it is missing.
+    static func hand(_ size: CGFloat) -> Font { .custom("BradleyHandITCTT-Bold", fixedSize: size) }
+    /// For small or long text, which has to be easy to read.
+    static func small(_ size: CGFloat) -> Font { .custom("Noteworthy-Light", fixedSize: size) }
 }
 
 extension Item {
@@ -47,16 +44,21 @@ extension Item {
     var hasMore: Bool { kind == .permission || question != nil || details != nil || prompt != nil || link != nil }
 }
 
-/// A button that looks like ink on paper.
+/// A word with a pen line around it.
 struct PaperButton: ButtonStyle {
+    @Environment(\.look) private var look
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Style.font(11))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(configuration.isPressed ? Style.border : Style.bar)
-            .border(Style.faded)
-            .contentShape(Rectangle())
+            .font(Style.hand(13))
+            .foregroundStyle(look.ink)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(Color.white.opacity(configuration.isPressed ? 0.1 : 0.38), in: Capsule())
+            .overlay { Capsule().stroke(look.stroke.opacity(0.75), lineWidth: 1.2) }
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
@@ -69,8 +71,10 @@ extension NoteModel {
             let ended = [".", "?", "!", "…"].contains { question.hasSuffix($0) }
             label += " \(ended ? question : question + ".")"
         }
-        label += " \(item.origin), \(item.status)"
-        return approvals[item.id] == nil ? label : "Approved. \(label)"
+        if let whom = item.whom { label += " For \(whom)." }
+        if let place = item.place { label += " \(place)." }
+        label += " \(item.agent.name), \(item.status)"
+        return isCrossedOut(item) ? "Approved. \(label)" : label
     }
 
     /// The box is an undo once the item is approved.

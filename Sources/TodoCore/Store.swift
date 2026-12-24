@@ -27,24 +27,35 @@ public final class Store {
 
     private func createTables() throws {
         // Checked first, so that opening an existing note never needs the write lock.
-        guard try db.run("PRAGMA user_version").first?["user_version"]?.double == 0 else { return }
+        guard try version() < 2 else { return }
         try transaction {
+            // Another helper may have done it while this one waited for the lock.
+            switch try version() {
+            case 0: break
+            case 1:
+                try db.run("ALTER TABLE items ADD COLUMN whom TEXT")
+                try db.run("PRAGMA user_version = 2")
+                return
+            default: return
+            }
             try db.run("""
                 CREATE TABLE IF NOT EXISTS items (
                   id TEXT PRIMARY KEY, kind TEXT NOT NULL, agent TEXT NOT NULL, chat_id TEXT,
                   folder TEXT NOT NULL, title TEXT NOT NULL, question TEXT, details TEXT, prompt TEXT,
                   link TEXT, source TEXT NOT NULL, state TEXT NOT NULL, marker TEXT,
                   created_at REAL NOT NULL, updated_at REAL NOT NULL, closed_at REAL,
-                  tool_name TEXT, subagent_id TEXT, visible_at REAL)
+                  tool_name TEXT, subagent_id TEXT, visible_at REAL, whom TEXT)
                 """)
             try db.run("""
                 CREATE TABLE IF NOT EXISTS chats (
                   agent TEXT NOT NULL, chat_id TEXT NOT NULL, chat_name TEXT, folder TEXT NOT NULL,
                   turn_started_at REAL, last_event_at REAL NOT NULL, PRIMARY KEY (agent, chat_id))
                 """)
-            try db.run("PRAGMA user_version = 1")
+            try db.run("PRAGMA user_version = 2")
         }
     }
+
+    private func version() throws -> Double { try db.run("PRAGMA user_version").first?["user_version"]?.double ?? 0 }
 
     public func transaction<T>(_ body: () throws -> T) throws -> T {
         try db.transaction(body)
@@ -201,15 +212,15 @@ public final class Store {
         // A hook event without a folder takes the one already known for the chat.
         try db.run("""
             INSERT INTO items (id, kind, agent, chat_id, folder, title, question, details, prompt, link,
-              source, state, created_at, updated_at, tool_name, subagent_id, visible_at)
+              source, state, created_at, updated_at, tool_name, subagent_id, visible_at, whom)
             VALUES (?, ?, ?, ?, coalesce(nullif(?, ''),
               (SELECT folder FROM chats WHERE agent = ? AND chat_id = ?), ''),
-              ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)
+              ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)
             """, [.text(id), .text(draft.kind.rawValue), .text(agent.rawValue), Value(chatID),
                   .text(folder), .text(agent.rawValue), Value(chatID),
                   .text(draft.title), Value(draft.question), Value(draft.details), Value(draft.prompt),
                   Value(draft.link), .text(source.rawValue), .real(createdAt ?? timestamp), .real(timestamp),
-                  Value(tool), Value(subagent), visibleAt.map(Value.real) ?? .null])
+                  Value(tool), Value(subagent), visibleAt.map(Value.real) ?? .null, Value(draft.whom)])
         return id
     }
 
@@ -233,7 +244,7 @@ extension Item {
         self.init(id: id, kind: kind, agent: agent, chatID: row["chat_id"]?.string,
                   chatName: row["chat_name"]?.string, folder: folder, title: title,
                   question: row["question"]?.string, details: row["details"]?.string,
-                  prompt: row["prompt"]?.string, link: row["link"]?.string, source: source, state: state,
+                  prompt: row["prompt"]?.string, link: row["link"]?.string, whom: row["whom"]?.string, source: source, state: state,
                   marker: row["marker"]?.string, createdAt: Date(timeIntervalSince1970: createdAt),
                   toolName: row["tool_name"]?.string)
     }

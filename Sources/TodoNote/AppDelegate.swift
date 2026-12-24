@@ -6,7 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let folder: URL
     private let model: NoteModel
     private let connectWindow: ConnectWindow
+    private let isTrial: Bool
     private var window: NoteWindow!
+    private lazy var settingsWindow = SettingsWindow(settings: model.settings, onPlace: { [weak self] in self?.window.applyPlace() })
     private var menu: NoteMenu!
     private var timer: Timer?
     private var terminationSignal: (any DispatchSourceSignal)?
@@ -14,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     override init() {
         // TODO_NOTE_HOME gives a trial its own note and settings, as it does for the helper.
         let home = ProcessInfo.processInfo.environment["TODO_NOTE_HOME"].map { URL(filePath: $0) }
+        isTrial = home != nil
         let settings = Settings(defaults: home == nil ? .standard : UserDefaults(suiteName: "local.todo-note.trial") ?? .standard)
         folder = home ?? .libraryDirectory.appending(path: "Application Support/TodoNote")
         model = NoteModel(folder: folder, settings: settings)
@@ -26,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = mainMenu()
         menu = NoteMenu(settings: model.settings, onPlace: { [weak self] in self?.window.applyPlace() },
                         onConnect: { [connectWindow] in Task { await connectWindow.show() } },
+                        onSettings: { [weak self] in self?.settingsWindow.show() },
                         onProblem: { [model] in model.report($0) })
         window = NoteWindow(model: model) { [menu] in menu!.make() }
         model.start()
@@ -46,11 +50,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // one, and unlike SIG_IGN it is not passed on to the agents.
         signal(SIGTERM) { _ in }
         terminationSignal = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-        // Not called directly: quitting waits for work on the main queue, which this handler would be blocking.
-        terminationSignal?.setEventHandler { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
+        // Not called directly: quitting waits for work on the main queue, which this handler would be blocking. The
+        // common modes run it while a menu is open too, where the default mode would wait for the menu to close.
+        terminationSignal?.setEventHandler {
+            RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+        }
         terminationSignal?.resume()
 
         let settings = model.settings
+        if LoginItem.isFirstStart(app: Bundle.main.bundleURL, isTrial: isTrial, hasBeenSet: settings.hasSetLogin) {
+            // Tried once. If macOS refuses, the choice is still there in the menu and in the settings.
+            settings.hasSetLogin = true
+            try? LoginItem.set(true)
+        }
         if settings.searchPath.isEmpty {
             Task { if let path = try? await LoginShell.searchPath() { settings.searchPath = path } }
         }
@@ -77,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Waits until approvals are saved and running agents have stopped.
     func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+        menu.closeOpenMenu()
         timer?.invalidate()
         Task {
             await model.quit()
