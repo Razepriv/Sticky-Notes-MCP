@@ -29,7 +29,7 @@ All code below was compiled and tested in a throwaway copy while this plan was w
 
 ## Running commands on this Mac
 
-- The project path contains a space, so quote it: `cd "/Users/ted/Todo MCP"`.
+- The project path contains a space, so quote it: `cd "/path/to/Sticky-Notes-MCP"`.
 - Claude Code's sandbox blocks writing to `.git` and Swift's build files here. `git` and `swift` commands need to run outside it, which asks for permission as usual.
 - Build once with `swift build --build-tests --disable-sandbox`, then run test groups at the same time with `swift test --skip-build --disable-sandbox --filter <name>`.
 - Do not use `open` or `osascript` to start or steer apps. Ask the user to open the app, or start the program inside the bundle directly with `TODO_NOTE_HOME` set, which gives it its own note and settings.
@@ -91,7 +91,7 @@ grep -l "Remember the word blue" ~/.claude/projects/-Users-ted-Todo-MCP/*.jsonl 
 This session's own file also contains the words, so leave that one out. Then continue the chat in the background:
 
 ```bash
-cd "/Users/ted/Todo MCP" && claude -p --resume CHAT_ID "Which word did I ask you to remember? Reply with that word only."
+cd "/path/to/Sticky-Notes-MCP" && claude -p --resume CHAT_ID "Which word did I ask you to remember? Reply with that word only."
 ```
 
 Expected: `blue`. Then ask the user to send "And what did you just tell me?" in the open chat.
@@ -3136,7 +3136,7 @@ for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String:
 ```
 
 ```bash
-cd "/Users/ted/Todo MCP" && ./scripts/build-app.sh && codesign --verify --deep --strict .build/TodoNote.app && swiftc .build/windows.swift -o .build/windows || exit 1
+cd "/path/to/Sticky-Notes-MCP" && ./scripts/build-app.sh && codesign --verify --deep --strict .build/TodoNote.app && swiftc .build/windows.swift -o .build/windows || exit 1
 export TODO_NOTE_HOME="$PWD/.build/window-trial"
 for place in onTop onDesktop menuBar; do
   defaults write local.todo-note.trial place $place
@@ -3177,7 +3177,7 @@ If either check failed, make the change its table names, run all tests, and comm
 - [ ] **Step 2: Install it**
 
 ```bash
-cd "/Users/ted/Todo MCP" && ./scripts/build-app.sh --install
+cd "/path/to/Sticky-Notes-MCP" && ./scripts/build-app.sh --install
 ```
 
 Expected: `Installed /Applications/TodoNote.app`. If it says that a different app is there, stop and ask the user.

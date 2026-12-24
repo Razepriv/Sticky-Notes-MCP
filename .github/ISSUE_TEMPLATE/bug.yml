@@ -1,0 +1,15 @@
+name: Something is wrong
+description: Report a bug
+labels: [bug]
+body:
+  - type: textarea
+    attributes: {label: What happened?, description: "What you did, what you expected, and what you saw. A picture helps."}
+    validations: {required: true}
+  - type: dropdown
+    attributes: {label: Which agent?, options: [Claude Code, Codex, REST API, None of them]}
+    validations: {required: true}
+  - type: input
+    attributes: {label: macOS version}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: Log, description: "Lines from ~/Library/Logs/TodoNote/helper.log, if there are any.", render: text}

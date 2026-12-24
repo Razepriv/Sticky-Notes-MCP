@@ -1,0 +1,181 @@
+# Todo Note: a sticky note for macOS that shows what Claude Code and Codex are waiting on
+
+[![Tests](https://github.com/Razepriv/Sticky-Notes-MCP/actions/workflows/tests.yml/badge.svg)](https://github.com/Razepriv/Sticky-Notes-MCP/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform: macOS 26 or later](https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey.svg)
+
+**Todo Note is a free, open-source sticky note for the Mac that collects everything your AI coding agents need from you.** When Claude Code or Codex finishes work, asks a question or needs permission, it appears on the note. Click an item to go to the chat it came from. Tick it off, and a small creature crosses it out, tears the line off and throws it away.
+
+It connects through an [MCP](https://modelcontextprotocol.io) server and hooks, keeps everything on your Mac, and has an optional local REST API for your own scripts.
+
+<p align="center">
+  <img src="docs/images/tearing.png" width="310" alt="Todo Note on yellow ruled paper: a plush bunny tears a crossed-out task off the note">
+  <img src="docs/images/note.png" width="300" alt="Todo Note on white ruled paper with a blue pin, showing two waiting items and one crossed out">
+</p>
+
+## Contents
+
+[Features](#features) · [Install](#install) · [Connect your agents](#connect-claude-code-or-codex) · [How it works](#how-it-works) · [MCP tools](#mcp-tools) · [REST API](#rest-api) · [Privacy](#privacy-and-security) · [FAQ](#faq) · [Contributing](#contributing)
+
+## Features
+
+- **Shows what needs you.** Permission requests, questions, finished work to review, and to-dos, in that order.
+- **Says for what and for whom.** Each row names the project, the chat, and the client or person if the agent knows it.
+- **Takes you there.** A click opens the exact Codex chat, or the Claude app with the chat's name on the note.
+- **Approve with one tick.** You have five seconds to undo. If you want, approving a question also tells the agent to go ahead.
+- **Real paper.** The note hangs from a pin, swings when you drag it, rolls up, and has a corner you can peel. It is drawn with Metal, and nothing is drawn while nothing moves.
+- **A creature of your own.** Cat, bunny, bear, frog or dragon, with its own fur color, name and outfit. Or nobody.
+- **Yours to change.** Paper color, plain, ruled, grid or dotted paper, pin, pen, sounds and volume.
+- **Stays where you want it.** Always on top, on the desktop, or in the menu bar.
+- **One star a day** for clearing the note. No points and no streaks.
+
+<p align="center"><img src="docs/images/creatures.png" width="720" alt="The five creatures: cat, bunny, bear, frog and dragon"></p>
+
+## Install
+
+There is no ready-made download yet, so you build it yourself. You need macOS 26 or later and Xcode with Swift 6.2 or later.
+
+```bash
+git clone https://github.com/Razepriv/Sticky-Notes-MCP.git
+cd Sticky-Notes-MCP
+./scripts/build-app.sh --install
+```
+
+This builds `TodoNote.app` and puts it in your Applications folder. Open it from there. The first time, it sets itself to start when you log in. You can turn that off in its settings.
+
+## Connect Claude Code or Codex
+
+1. Right-click the note and choose **Connect agents…**.
+2. Press **Connect** beside Claude or Codex.
+3. Read the list of changes and confirm. Your settings files are copied first.
+4. In Codex, review the new hooks with `/hooks`.
+
+**Disconnect** in the same window takes out everything Todo Note added.
+
+<details>
+<summary>What connecting changes</summary>
+
+| | Claude Code | Codex |
+|---|---|---|
+| MCP server | `claude mcp add --scope user todo-note -- <helper> mcp claude` | `codex mcp add todo-note -- <helper> mcp codex` |
+| Hooks | `~/.claude/settings.json` | `~/.codex/hooks.json` |
+| Runs its own two tools without asking | A rule for `mcp__todo-note__*` | A setting in `~/.codex/config.toml` |
+
+`<helper>` is `/Applications/TodoNote.app/Contents/Helpers/todo-note`.
+</details>
+
+## How it works
+
+```
+Claude Code ─┬─ MCP tool call ──▶ todo-note mcp ──┐
+             └─ hook event ─────▶ todo-note hook ─┤
+                                                  ├─▶ SQLite ◀──▶ TodoNote.app
+Codex ───────┬─ MCP tool call ──▶ todo-note mcp ──┤                  ▲
+             └─ hook event ─────▶ todo-note hook ─┘                  │
+Your scripts ── REST API on 127.0.0.1 ────────────────────────────────┘
+```
+
+- **The MCP server** is a small helper that the agent starts and talks to over standard input and output. The agent uses it to add items on purpose.
+- **The hooks** report what an agent does not think to report: that it waits for permission, that it has finished, or that you have answered.
+- **The database** is one file on your Mac. Items are saved even while the note is closed, and the note reads it once a second.
+
+## MCP tools
+
+| Tool | What it does | Required | Optional |
+|---|---|---|---|
+| `add_item` | Puts a question, a review or a to-do on the note | `kind`, `title`, `folder` | `for`, `question`, `details`, `prompt`, `link` |
+| `list_items` | Lists a folder's items and whether you approved them | `folder` | `state` |
+
+`question` is required when `kind` is `question`.
+
+## REST API
+
+The API is off until you turn on **Settings… → REST API → Let my scripts use the note**. It runs while the app is open, at `http://127.0.0.1:47823/v1`. Copy the token from the same place.
+
+```bash
+curl -X POST http://127.0.0.1:47823/v1/items \
+  -H "Authorization: Bearer $TODO_NOTE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "todo", "title": "Renew the domain", "agent": "claude", "folder": "/Users/me/site", "for": "Dana at Acme"}'
+```
+
+| Request | What it does |
+|---|---|
+| `GET /v1/health` | Says that the API is running. Needs no token. |
+| `GET /v1/items` | What is on the note now. Add `?state=approved`, `cleared`, `open` or `continuing` for other items. |
+| `POST /v1/items` | Adds an item |
+| `GET /v1/items/{id}` | One item |
+| `DELETE /v1/items/{id}` | Closes an item |
+
+Only programs on your Mac can connect, and web pages are refused. The API cannot approve items, because approving can tell an agent to go ahead. The full description is in [docs/openapi.yaml](docs/openapi.yaml).
+
+## Privacy and security
+
+- Todo Note has no account, no server and no tracking, and it contacts nothing on the internet. If you let it continue an agent, that agent uses its own connection.
+- Items are stored unencrypted in `~/Library/Application Support/TodoNote`, readable only by your user account.
+- Text from agents is shown as plain text and never run.
+- It never skips an agent's permission checks.
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## FAQ
+
+### What is Todo Note?
+
+Todo Note is a sticky note app for macOS that shows what Claude Code and Codex are waiting on you for. Agents add items through MCP and hooks, and you answer, review or approve them.
+
+### How do I know when Claude Code is waiting for my input?
+
+Connect Claude Code to Todo Note. Its questions, permission requests and finished work then appear on a note that stays on top of your other windows, with a sound if you want one.
+
+### Does it work with Codex?
+
+Yes. Codex connects the same way, and clicking an item opens the exact chat.
+
+### Does it work with Cursor or other MCP clients?
+
+Not yet. The app connects Claude Code and Codex. Your own scripts can add items through the REST API.
+
+### Can I answer permission requests on the note?
+
+No. The note shows them and takes you to the chat, where you answer them.
+
+### Does it send my data anywhere?
+
+No. Everything stays in one file on your Mac.
+
+### Is it free?
+
+Yes. It is open source under the MIT license.
+
+### Is there a Windows version, or one in the App Store?
+
+No. The app is written for macOS with AppKit, SwiftUI and Metal. [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) says what each store would take.
+
+## Development
+
+```bash
+swift build
+swift test
+./scripts/build-app.sh
+```
+
+It is one Swift package without third-party code.
+
+| Part | What it is |
+|---|---|
+| `Sources/TodoCore` | Items, the database, all rules, and the REST API without its network part |
+| `Sources/todo-note` | The helper: MCP server and hooks |
+| `Sources/TodoNote` | The app |
+
+Set `TODO_NOTE_HOME` to a folder to try the app with a separate note. The design is described in [docs/superpowers/specs](docs/superpowers/specs/2026-12-23-todo-note-design.md).
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and the [code of conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Razeen Shaheed
+
+Todo Note is an independent project. It is not made or endorsed by Anthropic, OpenAI or Apple. Claude, Codex, macOS and other names belong to their owners.

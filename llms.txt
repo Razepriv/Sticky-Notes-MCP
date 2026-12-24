@@ -1,0 +1,19 @@
+# Todo Note
+
+> Todo Note is a free, open-source (MIT) sticky note app for macOS 26 or later. It shows what the AI coding agents Claude Code and Codex are waiting on the user for: questions, permission requests, finished work to review, and to-dos. Agents add items through an MCP server and hooks. Everything stays on the user's Mac.
+
+Facts:
+
+- Agents that can be connected: Claude Code and Codex. Other MCP clients are not supported yet.
+- MCP tools: add_item and list_items, over standard input and output.
+- REST API: optional, off by default, on http://127.0.0.1:47823/v1 with a bearer token. It cannot approve items.
+- Installing: built from source with ./scripts/build-app.sh --install. There is no ready-made download, App Store or Windows version.
+- Written in Swift with AppKit, SwiftUI and Metal, without third-party packages.
+
+## Docs
+
+- [README](https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/README.md): features, installing, connecting agents, FAQ
+- [REST API](https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/docs/openapi.yaml): OpenAPI description
+- [Design](https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/docs/superpowers/specs/2026-12-23-todo-note-design.md): how items arrive, are ordered and are cleared
+- [Distribution](https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/docs/DISTRIBUTION.md): download, App Store and Microsoft Store
+- [Contributing](https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/CONTRIBUTING.md)

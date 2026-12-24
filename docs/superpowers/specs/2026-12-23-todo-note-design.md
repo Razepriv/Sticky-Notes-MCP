@@ -218,6 +218,10 @@ It shows the title, question, details, chat name, and folder. Depending on the i
 
 The app has no Dock icon. In "Menu bar only," the note opens from a menu bar icon that shows the count. Rolling up applies to the other two modes.
 
+## REST API
+
+Added on 2026-12-25, for the user's own scripts. It adds, reads and closes items in the same database, at `http://127.0.0.1:47823/v1`, while the app is open. `docs/openapi.yaml` describes it. The rules are in `TodoCore/API.swift` and are tested without a network.
+
 ## Approve
 
 `permission` items have no approve box, because a permission pop-up can only be answered in the agent's own app. Clicking one opens the chat, and the item clears when the agent moves on. The rest of this section covers the other three kinds.
@@ -265,6 +269,7 @@ If a settings file cannot be read as valid JSON, the app changes nothing and say
 ## Privacy and safety
 
 - The app and helper make no network requests. Continuing an agent uses that agent's own connection.
+- The REST API is off until the user turns it on. It listens on `127.0.0.1` only, needs a token from a file that only the user can read, refuses anything a web page sends, and cannot approve items.
 - Titles, questions, details, and prompts are stored unencrypted on this Mac. File permissions (`0600`) limit them to your user account.
 - Everything from an agent is untrusted text. It is displayed as plain text, never as formatting or code.
 - Chat IDs must be valid UUIDs before they are used in a link or command. Anything else counts as an unknown chat.

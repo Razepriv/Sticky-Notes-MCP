@@ -35,7 +35,7 @@ Reviews changed three things after this plan was written. The code in the reposi
 
 ## Running commands on this Mac
 
-- The project path contains a space, so quote it: `cd "/Users/ted/Todo MCP"`.
+- The project path contains a space, so quote it: `cd "/path/to/Sticky-Notes-MCP"`.
 - Claude Code's sandbox blocks writing to `.git` and Swift's build files here. `git` and `swift` commands need to run outside it, which asks for permission as usual.
 - To save time, build once with `swift build --build-tests`, then run test groups with `swift test --skip-build --filter <name>`.
 
@@ -80,7 +80,7 @@ Create `.gitignore`:
 ```
 
 ```bash
-cd "/Users/ted/Todo MCP" && git switch -c part-1-engine
+cd "/path/to/Sticky-Notes-MCP" && git switch -c part-1-engine
 ```
 
 - [ ] **Step 2: Write the two throwaway scripts**
@@ -229,7 +229,7 @@ Record whether each succeeded, whether Claude returned the same `session_id`, an
 Create `docs/superpowers/specs/2026-12-23-experiment-results.md` with one row per experiment and these columns: question, result (works, partly, or doesn't), what was seen, and what it means for the design. Use the fallbacks in the spec's "Test before building" table. If experiment 3 fails for an app, stop and tell the user before going on. If anything contradicts the spec, update the spec in the same commit.
 
 ```bash
-rm -r /private/tmp/todo-note-exp && cd "/Users/ted/Todo MCP" && git add .gitignore docs && git commit -m "docs: record agent experiments" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+rm -r /private/tmp/todo-note-exp && cd "/path/to/Sticky-Notes-MCP" && git add .gitignore docs && git commit -m "docs: record agent experiments" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 ```
 
 ---
@@ -1670,7 +1670,7 @@ Uses the real helper with real chats, but temporary settings and a temporary dat
 - [ ] **Step 1: Build the helper and set up the trial**
 
 ```bash
-cd "/Users/ted/Todo MCP" && swift build -c release --product todo-note && mkdir -p /private/tmp/todo-note-trial/project && cp "$(swift build -c release --show-bin-path)/todo-note" /private/tmp/todo-note-trial/
+cd "/path/to/Sticky-Notes-MCP" && swift build -c release --product todo-note && mkdir -p /private/tmp/todo-note-trial/project && cp "$(swift build -c release --show-bin-path)/todo-note" /private/tmp/todo-note-trial/
 ```
 
 Save as `/private/tmp/todo-note-trial/claude-mcp.json`:
@@ -1732,7 +1732,7 @@ Expected: no such file, or no errors.
 Add a "Trial with the real helper" section to the results file: what each agent added, whether the chat matched, and any change to the instructions.
 
 ```bash
-rm -r /private/tmp/todo-note-trial && cd "/Users/ted/Todo MCP" && git add docs Sources Tests && git commit -m "docs: record the trial with real agents" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+rm -r /private/tmp/todo-note-trial && cd "/path/to/Sticky-Notes-MCP" && git add docs Sources Tests && git commit -m "docs: record the trial with real agents" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 ```
 
 ---

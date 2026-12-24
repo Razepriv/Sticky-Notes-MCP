@@ -1,0 +1,147 @@
+openapi: 3.1.0
+info:
+  title: Todo Note API
+  version: 1.0.0
+  summary: Add, read and close items on the sticky note from your own scripts.
+  description: >-
+    Off by default. Turn it on in Todo Note's settings, and copy the token there.
+    It listens on this Mac only and refuses web pages. It cannot approve items,
+    because approving can tell an agent to go ahead.
+  license: {name: MIT, identifier: MIT}
+servers:
+  - url: http://127.0.0.1:47823/v1
+security:
+  - token: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Whether the API is running
+      security: []
+      responses:
+        "200":
+          description: It is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, const: ok}
+                  version: {type: string}
+  /items:
+    get:
+      operationId: listItems
+      summary: What is on the note, or items in one state
+      parameters:
+        - name: state
+          in: query
+          description: >-
+            Without it, the answer is what the note shows now, in its order.
+            With it, the newest 500 items in that state.
+          schema: {$ref: "#/components/schemas/State"}
+      responses:
+        "200":
+          description: The items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: "#/components/schemas/Item"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: addItem
+      summary: Add an item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewItem"}
+      responses:
+        "201":
+          description: The item as it was saved. Long text is shortened.
+          headers:
+            Location: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "415": {$ref: "#/components/responses/Problem"}
+  /items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getItem
+      summary: One item
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+    delete:
+      operationId: closeItem
+      summary: Close an item
+      description: One that is closed already stays as it is.
+      responses:
+        "204": {description: It is closed}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+components:
+  securitySchemes:
+    token: {type: http, scheme: bearer}
+  responses:
+    Problem:
+      description: What went wrong
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {type: string}
+  schemas:
+    State: {type: string, enum: [open, continuing, approved, cleared]}
+    NewItem:
+      type: object
+      required: [kind, title, agent, folder]
+      properties:
+        kind: {type: string, enum: [question, review, todo]}
+        title: {type: string, description: Up to 80 characters}
+        agent: {type: string, enum: [claude, codex], description: Whose app a click opens}
+        folder: {type: string, description: Absolute path of the project}
+        for: {type: string, description: Who or what it is for. Up to 60 characters.}
+        question: {type: string, description: Required when kind is question. Up to 300 characters.}
+        details: {type: string, description: Up to 4000 characters}
+        prompt: {type: string, description: Up to 8000 characters}
+        link: {type: string, description: An absolute file path or an https address}
+    Item:
+      type: object
+      required: [id, kind, agent, state, title, folder, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [permission, question, review, todo]}
+        agent: {type: string, enum: [claude, codex]}
+        state: {$ref: "#/components/schemas/State"}
+        title: {type: string}
+        for: {type: string}
+        question: {type: string}
+        details: {type: string}
+        prompt: {type: string}
+        link: {type: string}
+        folder: {type: string}
+        chat: {type: string}
+        tool: {type: string}
+        created_at: {type: string, format: date-time}
