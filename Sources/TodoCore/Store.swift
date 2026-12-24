@@ -162,6 +162,13 @@ public final class Store {
                           [.text(folder.folderPath)] + (state.map { [.text($0.rawValue)] } ?? []))
     }
 
+    public func item(_ id: String) throws -> Item? { try select("WHERE items.id = ?", [.text(id)]).first }
+
+    /// The newest first, from every folder.
+    func latestItems(state: ItemState, limit: Int) throws -> [Item] {
+        try select("WHERE items.state = ? ORDER BY items.created_at DESC, items.rowid DESC LIMIT \(limit)", [.text(state.rawValue)])
+    }
+
     /// The state of one item, or nil if the note has no item with that ID. Covered items count as they are.
     public func state(of itemID: String) throws -> ItemState? {
         try select("WHERE items.id = ?", [.text(itemID)]).first?.state

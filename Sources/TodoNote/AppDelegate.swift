@@ -7,8 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model: NoteModel
     private let connectWindow: ConnectWindow
     private let isTrial: Bool
+    private let api: APIControl
     private var window: NoteWindow!
-    private lazy var settingsWindow = SettingsWindow(settings: model.settings, onPlace: { [weak self] in self?.window.applyPlace() })
+    private lazy var settingsWindow = SettingsWindow(settings: model.settings, api: api, onPlace: { [weak self] in self?.window.applyPlace() })
     private var menu: NoteMenu!
     private var timer: Timer?
     private var terminationSignal: (any DispatchSourceSignal)?
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         folder = home ?? .libraryDirectory.appending(path: "Application Support/TodoNote")
         model = NoteModel(folder: folder, settings: settings)
         connectWindow = ConnectWindow(settings: settings)
+        api = APIControl(settings: settings, folder: folder)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -34,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window = NoteWindow(model: model) { [menu] in menu!.make() }
         model.start()
         window.applyPlace()
+        api.apply()
 
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {

@@ -5,17 +5,19 @@ import SwiftUI
 @MainActor
 final class SettingsWindow {
     private let settings: Settings
+    private let api: APIControl
     private let onPlace: () -> Void
     private var window: NSWindow?
 
-    init(settings: Settings, onPlace: @escaping () -> Void) {
+    init(settings: Settings, api: APIControl, onPlace: @escaping () -> Void) {
         self.settings = settings
+        self.api = api
         self.onPlace = onPlace
     }
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView(settings: settings, onPlace: onPlace))
+            let host = NSHostingController(rootView: SettingsView(settings: settings, api: api, onPlace: onPlace))
             let window = NSWindow(contentViewController: host)
             window.title = "Todo Note Settings"
             window.styleMask = [.titled, .closable, .resizable]
@@ -32,13 +34,15 @@ final class SettingsWindow {
 
 struct SettingsView: View {
     @Bindable var settings: Settings
+    private let api: APIControl
     private let onPlace: () -> Void
     @State private var startsAtLogin = LoginItem.isOn
     @State private var problem: String?
     @State private var player: Player
 
-    init(settings: Settings, onPlace: @escaping () -> Void = {}) {
+    init(settings: Settings, api: APIControl, onPlace: @escaping () -> Void = {}) {
         self.settings = settings
+        self.api = api
         self.onPlace = onPlace
         _player = State(initialValue: Player(settings: settings))
     }
@@ -89,6 +93,28 @@ struct SettingsView: View {
                     if !isMoving { player.play(.arrive) }
                 }
                 .disabled(!settings.hasSound)
+            }
+            Section("REST API") {
+                Toggle(isOn: $settings.hasAPI) {
+                    Text("Let my scripts use the note")
+                    Text("Only programs on this Mac that have the token can add, read and close items. They can't approve any.")
+                }
+                .onChange(of: settings.hasAPI) { api.apply() }
+                switch api.status {
+                case .off, .starting: EmptyView()
+                case .on(let port):
+                    LabeledContent("Address") { Text(verbatim: "http://127.0.0.1:\(port)/v1").textSelection(.enabled) }
+                    LabeledContent("Token") {
+                        Button("Copy") {
+                            guard let token = api.readToken() else { return }
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(token, forType: .string)
+                        }
+                        Button("Make a new one") { api.renewToken() }
+                            .help("Programs that have the old token can't use the note anymore.")
+                    }
+                case .failed(let problem): Text(verbatim: problem).font(.callout).foregroundStyle(.secondary)
+                }
             }
             Section {
                 Button("Use the original look") { settings.look = Look() }.disabled(settings.look == Look())

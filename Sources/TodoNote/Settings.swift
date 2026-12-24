@@ -43,6 +43,8 @@ final class Settings {
     var hasSound: Bool { didSet { defaults.set(hasSound, forKey: "hasSound") } }
     /// From 0 to 1.
     var volume: Double { didSet { defaults.set(volume, forKey: "volume") } }
+    /// Whether the user's own scripts can use the note over HTTP. Off until the user turns it on.
+    var hasAPI: Bool { didSet { defaults.set(hasAPI, forKey: "hasAPI") } }
     /// Whether the app has turned on Open at login once. After that it is the user's choice alone.
     var hasSetLogin: Bool { didSet { defaults.set(hasSetLogin, forKey: "hasSetLogin") } }
 
@@ -58,6 +60,7 @@ final class Settings {
         look = defaults.data(forKey: "look").flatMap { try? JSONDecoder().decode(Look.self, from: $0) } ?? Look()
         hasSound = defaults.object(forKey: "hasSound") as? Bool ?? true
         volume = min(1, max(0, defaults.object(forKey: "volume") as? Double ?? 0.5))
+        hasAPI = defaults.bool(forKey: "hasAPI")
         hasSetLogin = defaults.bool(forKey: "hasSetLogin")
     }
 }
