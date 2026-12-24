@@ -255,7 +255,7 @@ private struct CreatureSample: View {
         look.creature = creature
         // Tall enough for a bunny's ears and a party hat.
         let size = CGSize(width: 72, height: 72)
-        let plush = Performer(home: .zero).plush(look, view: size, feet: CGPoint(x: 36, y: 67), scale: 2)
+        let plush = Performer(home: .zero, isStanding: true).plush(look, view: size, feet: CGPoint(x: 36, y: 67), scale: 2)
         return PaperRenderer.shared?.picture(of: plush)
     }
 }

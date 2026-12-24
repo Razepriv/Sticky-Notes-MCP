@@ -132,7 +132,7 @@ struct PaperTests {
         stage.setFrameSize(CGSize(width: 300, height: 410))
         let drawings = stage.subviews.filter { $0 is MetalView }
         #expect(drawings.count == 2)
-        for x in [10.0, 60, 150, 190] {
+        for x in [10.0, 60, 110, 150] {
             #expect(!drawings.contains { $0.frame.contains(CGPoint(x: x, y: 410 - 40)) })
         }
     }

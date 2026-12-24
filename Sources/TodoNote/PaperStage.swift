@@ -68,8 +68,8 @@ final class PaperStage: NSView {
         clip.layer?.backgroundColor = NSColor(look.paper.color).cgColor
     }
 
-    /// Where the creature sits: on the top edge, to the right of the pin.
-    static let seat = CGPoint(x: Style.margins.leading + Style.width - 44, y: Style.margins.top + 1.5)
+    /// Where the creature rests: on the top edge, to the right of the pin, with its tail still on the paper.
+    static let seat = CGPoint(x: Style.margins.leading + Style.width - 54, y: Style.margins.top + 1.5)
 
     // The creature watches the pointer while it is over the note.
     override func mouseMoved(with event: NSEvent) {

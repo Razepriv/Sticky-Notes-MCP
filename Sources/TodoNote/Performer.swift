@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the creature does, moment by moment. There is one queue, so it never does two things at once, and each step
+/// What the creature does, moment by moment. It rests lying on the paper's top edge, and gets up to work. There is one queue, so it never does two things at once, and each step
 /// starts from where it is. Places are in points in the note's window, with y pointing down.
 struct Performer {
     enum Event: Equatable {
@@ -33,7 +33,7 @@ struct Performer {
         }
     }
 
-    private enum Step: Equatable { case hop(Spot), ready(String), write(String), grab(String), hold(String), fling(String), bounce(Double) }
+    private enum Step: Equatable { case rise, attend, hop(Spot), ready(String), write(String), grab(String), hold(String), fling(String), bounce(Double) }
 
     /// The pen's point, seen from the feet, with y pointing up. The rest of it stands below what it writes.
     private static let tip = CGPoint(x: -24, y: 42)
@@ -64,24 +64,33 @@ struct Performer {
     private var pen = Spring(0, response: 0.16)
     private var gazeX = Spring(0, response: 0.22), gazeY = Spring(0, response: 0.22)
     private var lids = Spring(1, response: 0.3)
-    private var wag = Spring(0, response: 0.5, damping: 0.25)
+    private var wag = Spring(0, response: 0.9, damping: 0.22)
+    /// 0 stands, 1 lies.
+    private var lie = Spring(1, response: 0.5)
+    /// How far it has lifted its head while it lies.
+    private var perk = Spring(0.35, response: 0.45)
+    private var breath = Spring(0, response: 1.3, damping: 0.6)
+    private var ear = Spring(0, response: 0.16, damping: 0.3)
 
     /// Where the user's pointer is. Nil looks straight ahead.
     var pointer: CGPoint?
     var isAsleep = false
 
-    init(home: CGPoint) {
+    init(home: CGPoint, isStanding: Bool = false) {
         position = home
+        if isStanding { lie.jump(to: 0) }
         start = home
         squash.precision = 0.003
         lean.precision = 0.002
-        for path in [\Performer.pen, \.gazeX, \.gazeY, \.lids, \.wag] { self[keyPath: path].precision = 0.01 }
+        for path in [\Performer.pen, \.gazeX, \.gazeY, \.lids, \.wag, \.lie, \.perk, \.breath, \.ear] { self[keyPath: path].precision = 0.01 }
     }
 
     private static var springs: [WritableKeyPath<Performer, Spring>] {
-        [\.squash, \.lean, \.leftX, \.leftY, \.rightX, \.rightY, \.pen, \.gazeX, \.gazeY, \.lids, \.wag]
+        [\.squash, \.lean, \.leftX, \.leftY, \.rightX, \.rightY, \.pen, \.gazeX, \.gazeY, \.lids, \.wag,
+         \.lie, \.perk, \.breath, \.ear]
     }
 
+    var isLying: Bool { lie.value > 0.5 }
     var isIdle: Bool { step == nil && steps.isEmpty && jobs.isEmpty && spot == .home }
     var isAtRest: Bool {
         isIdle && smile <= 0 && blink == nil && Self.springs.allSatisfy { self[keyPath: $0].isAtRest }
@@ -105,12 +114,21 @@ struct Performer {
     mutating func pet() {
         smile = 1.1
         if isIdle {
-            squash.velocity -= 3.2
+            squash.velocity -= 2.2
             wag.velocity += 9
+            ear.velocity += 14
         }
     }
 
     mutating func startBlinking() { if blink == nil, !isAsleep { blink = 0 } }
+
+    /// A swing of the tail, a twitch of an ear and a deep breath, so that it looks alive while it rests.
+    mutating func stir() {
+        guard isIdle, !isAsleep else { return }
+        wag.velocity += 7
+        ear.velocity += 16
+        breath.velocity += 5
+    }
 
     /// The user took the approval back. A hop is finished first, because nothing can turn around in the air.
     mutating func cancel(_ id: String) {
@@ -183,11 +201,11 @@ struct Performer {
             job = next
             switch next {
             case .strike(let id):
-                if scene.lines(id)?.isEmpty == false { steps = [.hop(.title(id)), .ready(id), .write(id)] }
+                if scene.lines(id)?.isEmpty == false { steps = risen + [.hop(.title(id)), .ready(id), .write(id)] }
             case .toss(let id):
-                if scene.row(id) != nil { steps = [.hop(.row(id)), .grab(id), .hold(id), .fling(id)] }
-            case .cheer: steps = (spot == .home ? [] : [.hop(.home)]) + [.bounce(14), .bounce(14), .bounce(9)]
-            case .notice: steps = [.bounce(9)]
+                if scene.row(id) != nil { steps = risen + [.hop(.row(id)), .grab(id), .hold(id), .fling(id)] }
+            case .cheer: steps = (spot == .home ? risen : [.hop(.home)]) + [.bounce(14), .bounce(14), .bounce(9)]
+            case .notice: steps = [.attend]
             }
             if steps.isEmpty { events += Self.ending(of: next) }
         }
@@ -203,10 +221,18 @@ struct Performer {
         start = position
     }
 
-    /// Its hands by its sides, standing straight.
+    /// It gets up before it leaves its place.
+    private var risen: [Step] { spot == .home && lie.value > 0 ? [.rise] : [] }
+
+    /// Its hands by its sides. At home it lies down.
     private mutating func rest() {
+        if spot == .home {
+            lie.response = 0.5
+            lie.target = 1
+        }
+        perk.target = isAsleep ? 0 : smile > 0 || pointer != nil ? 1 : 0.35
         reach((-12.5, 10), (12.5, 10))
-        squash.target = isAsleep ? 0.95 : 1
+        squash.target = 1
         lean.target = 0
         pen.target = 0
     }
@@ -226,6 +252,21 @@ struct Performer {
 
     private mutating func perform(_ now: Step, _ scene: Scene, _ events: inout [Event]) {
         switch now {
+        case .rise:
+            lie.response = 0.26
+            lie.target = 0
+            reach((-14, 14), (14, 14))
+            if lie.value < 0.03 { step = nil }
+
+        case .attend:
+            // It lifts its head and pricks up its ears, but does not get up for this.
+            if isNew {
+                ear.velocity += 16
+                wag.velocity += 9
+            }
+            perk.target = 1
+            if clock >= 1.1 || !jobs.isEmpty { step = nil }
+
         case .hop(let to):
             // The place is looked up each time, because rows move. One that is gone keeps its last place.
             let end = place(of: to, scene) ?? position
@@ -297,8 +338,8 @@ struct Performer {
             if clock >= 0.16 { step = nil }
 
         case .bounce(let high):
-            if high > 10 { smile = max(smile, 0.6) }
-            reach(high > 10 ? (-15, 47) : (-12.5, 10), high > 10 ? (15, 47) : (15, 46))
+            smile = max(smile, 0.6)
+            reach((-15, 47), (15, 47))
             let part = min(1, clock / (0.20 + high * 0.012))
             height = high * 4 * part * (1 - part)
             position = scene.home
@@ -394,7 +435,11 @@ struct Performer {
         plush.kind = look.creature.number
         plush.outfit = look.outfit.number
         plush.height = Float(height)
-        plush.wag = Float(wag.value)
+        plush.wag = Float(max(-4, min(4, wag.value)))
+        plush.lie = Float(max(0, min(1, lie.value)))
+        plush.perk = Float(max(0, min(1, perk.value)))
+        plush.breath = Float(max(-0.5, min(1.5, breath.value)))
+        plush.twitch = Float(max(-1, min(1, ear.value)))
         return plush
     }
 }

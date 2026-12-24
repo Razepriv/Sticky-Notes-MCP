@@ -73,6 +73,10 @@ struct Plush: Equatable {
     var outfit: Float = 0
     var height: Float = 0
     var wag: Float = 0
+    var lie: Float = 0
+    var perk: Float = 0
+    var breath: Float = 0
+    var twitch: Float = 0
 }
 
 /// Draws paper with Metal. Nil on a Mac where that is not possible; the note is then plain yellow.

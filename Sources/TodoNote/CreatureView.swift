@@ -5,15 +5,17 @@ import AppKit
 @MainActor
 final class CreatureView: MetalView {
     // No wider than the creature, because clicks do not go through it, not even where it is clear.
-    private static let size = CGSize(width: 80, height: 176)
-    private static let feet = CGPoint(x: 40, y: 108)
-    /// What it covers while it stands, for clicks.
-    private static let body = CGRect(x: -20, y: -46, width: 40, height: 48)
+    private static let size = CGSize(width: 104, height: 176)
+    private static let feet = CGPoint(x: 52, y: 108)
+    /// What it covers, for clicks.
+    private static let standing = CGRect(x: -18, y: -46, width: 36, height: 48)
+    private static let lying = CGRect(x: -34, y: -34, width: 70, height: 36)
 
     private var performer = Performer(home: .zero)
     private var link: CADisplayLink?
     private var blinking: Timer?
     private var lastTime: CFTimeInterval = 0
+    private var blinks = 0
     private var drawn: Plush?
 
     var look = Look() {
@@ -89,7 +91,12 @@ final class CreatureView: MetalView {
             let timer = Timer(timeInterval: 4.6, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, self.canPerform, !self.performer.isAsleep else { return }
-                    self.act { $0.startBlinking() }
+                    self.blinks += 1
+                    let stirs = self.blinks.isMultiple(of: 3)
+                    self.act {
+                        $0.startBlinking()
+                        if stirs { $0.stir() }
+                    }
                 }
             }
             timer.tolerance = 1.8
@@ -99,6 +106,8 @@ final class CreatureView: MetalView {
         guard link == nil else { return }
         lastTime = CACurrentMediaTime()
         let link = displayLink(target: self, selector: #selector(tick))
+        // Smooth enough, and half the work on a screen that could show 120.
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -143,7 +152,7 @@ final class CreatureView: MetalView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard !isHidden, performer.isIdle, let superview else { return nil }
         let place = CGPoint(x: point.x - performer.position.x, y: superview.bounds.height - point.y - performer.position.y)
-        return Self.body.contains(place) ? self : nil
+        return (performer.isLying ? Self.lying : Self.standing).contains(place) ? self : nil
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

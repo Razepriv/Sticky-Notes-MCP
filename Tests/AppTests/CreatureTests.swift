@@ -94,6 +94,45 @@ struct PerformerTests {
         #expect(performer.position == home)
     }
 
+    /// It rests lying down, is on its feet before it leaves, and lies down again only at home.
+    @Test func itLiesDownWhenItHasNothingToDo() {
+        func lying(_ performer: Performer) -> Float {
+            performer.plush(Look(), view: CGSize(width: 104, height: 176), feet: CGPoint(x: 52, y: 108), scale: 1).lie
+        }
+        var performer = Performer(home: home)
+        #expect(lying(performer) == 1)
+        performer.strike("a")
+        performer.toss("a")
+        var before: Float = 1, lowest: Float = 1
+        _ = run(&performer, scene) { now, _ in
+            let part = lying(now)
+            #expect(abs(part - before) < 0.2, "it changed its pose in one moment")
+            if now.position != home { #expect(part < 0.05) }
+            before = part
+            lowest = min(lowest, part)
+        }
+        #expect(lowest == 0)
+        #expect(lying(performer) == 1)
+    }
+
+    /// Something new makes it look up, but work does not wait for that.
+    @Test func itLooksUpWithoutGettingUp() {
+        var performer = Performer(home: home)
+        performer.notice()
+        var highest: Float = 0
+        _ = run(&performer, scene) { now, _ in
+            #expect(now.isLying)
+            highest = max(highest, now.plush(Look(), view: .zero, feet: .zero, scale: 1).perk)
+        }
+        #expect(highest > 0.9)
+        performer.notice()
+        _ = performer.step(1.0 / 120, in: scene)
+        performer.strike("a")
+        var time = 0.0
+        while performer.isLying, time < 2 { _ = performer.step(1.0 / 120, in: scene); time += 1.0 / 120 }
+        #expect(time < 0.4)
+    }
+
     @Test func aRowThatIsGoneIsDoneAtOnce() {
         var performer = Performer(home: home)
         performer.strike("gone")
