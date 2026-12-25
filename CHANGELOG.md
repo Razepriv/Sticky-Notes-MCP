@@ -10,6 +10,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An MCP server with `add_item` and `list_items`, and hooks for both agents
 - A window that connects and disconnects the agents and shows every change first
 - Approving with five seconds to undo, and optionally telling the agent to go ahead
-- Five creatures that cross out, tear off and throw away finished items
+- Five plush creatures that nap on the note, and get up to cross out, tear off and throw away finished items
 - Settings for paper, pin, pen, creature, sounds and start at login
 - A REST API for scripts on the same Mac, off by default

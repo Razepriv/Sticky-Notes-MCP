@@ -314,6 +314,8 @@ class MetalView: NSView {
         metal.isOpaque = false
         metal.presentsWithTransaction = true
         metal.framebufferOnly = true
+        // A picture for another size keeps its place and is never stretched.
+        metal.contentsGravity = .topLeft
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }

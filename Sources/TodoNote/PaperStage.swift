@@ -17,6 +17,7 @@ final class PaperStage: NSView {
     let creature = CreatureView()
     private var link: CADisplayLink?
     private var lastTime: CFTimeInterval = 0
+    private var hasDrawn = false
 
     private var height = Spring(150, response: 0.4)
     private var corner = Spring(PaperStage.restingCorner, response: 0.32, damping: 0.72)
@@ -153,8 +154,11 @@ final class PaperStage: NSView {
         }
         let wasSettled = height.isAtRest
         for spring in [\PaperStage.height, \.corner, \.pin, \.roll, \.lift, \.sway] { self[keyPath: spring].step(time) }
-        draw()
+        // Settling makes the window smaller, which draws. Two pictures of different sizes in one update of the screen can
+        // come out in the wrong order, so there is only ever one.
+        hasDrawn = false
         if !wasSettled, height.isAtRest { onSettled() }
+        if !hasDrawn { draw() }
         if lastMove == nil, [height, corner, pin, roll, lift, sway].allSatisfy(\.isAtRest) { stop() }
     }
 
@@ -192,6 +196,7 @@ final class PaperStage: NSView {
         sheet.view = SIMD2(Float(paper.frame.width), Float(paper.frame.height))
         sheet.origin.y = Float(Self.paperHeadroom)
         PaperRenderer.shared?.draw(sheet, in: paper.metal)
+        hasDrawn = true
     }
 
     /// Turns everything around the pin.

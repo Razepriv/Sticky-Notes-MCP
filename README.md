@@ -4,13 +4,13 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform: macOS 26 or later](https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey.svg)
 
-**Todo Note is a free, open-source sticky note for the Mac that collects everything your AI coding agents need from you.** When Claude Code or Codex finishes work, asks a question or needs permission, it appears on the note. Click an item to go to the chat it came from. Tick it off, and a small creature crosses it out, tears the line off and throws it away.
+**Todo Note is a free, open-source sticky note for the Mac that collects everything your AI coding agents need from you.** When Claude Code or Codex finishes work, asks a question or needs permission, it appears on the note. Click an item to go to the chat it came from. A small plush creature naps on its top edge. Tick an item off, and it gets up, crosses it out, tears the line off, throws it away and lies down again.
 
 It connects through an [MCP](https://modelcontextprotocol.io) server and hooks, keeps everything on your Mac, and has an optional local REST API for your own scripts.
 
 <p align="center">
-  <img src="docs/images/tearing.png" width="310" alt="Todo Note on yellow ruled paper: a plush bunny tears a crossed-out task off the note">
-  <img src="docs/images/note.png" width="300" alt="Todo Note on white ruled paper with a blue pin, showing two waiting items and one crossed out">
+  <img src="docs/images/napping.png" width="300" alt="Todo Note on yellow ruled paper: a plush cat lies on the top edge of the note">
+  <img src="docs/images/note.png" width="300" alt="Todo Note on white ruled paper with a blue pin, a white bunny on its edge, and one item crossed out">
 </p>
 
 ## Contents
@@ -24,12 +24,12 @@ It connects through an [MCP](https://modelcontextprotocol.io) server and hooks, 
 - **Takes you there.** A click opens the exact Codex chat, or the Claude app with the chat's name on the note.
 - **Approve with one tick.** You have five seconds to undo. If you want, approving a question also tells the agent to go ahead.
 - **Real paper.** The note hangs from a pin, swings when you drag it, rolls up, and has a corner you can peel. It is drawn with Metal, and nothing is drawn while nothing moves.
-- **A creature of your own.** Cat, bunny, bear, frog or dragon, with its own fur color, name and outfit. Or nobody.
+- **A creature of your own.** A soft cat, bunny, bear, frog or dragon that naps on the note, looks up when something is new, and likes to be petted. Pick its fur color, name and outfit. Or choose nobody.
 - **Yours to change.** Paper color, plain, ruled, grid or dotted paper, pin, pen, sounds and volume.
 - **Stays where you want it.** Always on top, on the desktop, or in the menu bar.
 - **One star a day** for clearing the note. No points and no streaks.
 
-<p align="center"><img src="docs/images/creatures.png" width="720" alt="The five creatures: cat, bunny, bear, frog and dragon"></p>
+<p align="center"><img src="docs/images/creatures.png" width="720" alt="The five plush creatures lying on the note: cat, bunny, bear, frog and dragon"></p>
 
 ## Install
 
