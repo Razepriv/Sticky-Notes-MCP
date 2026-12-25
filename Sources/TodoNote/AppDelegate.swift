@@ -66,7 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings.hasSetLogin = true
             try? LoginItem.set(true)
         }
-        if settings.searchPath.isEmpty {
+        if LoginItem.isFirstStart(app: Bundle.main.bundleURL, isTrial: isTrial, hasBeenSet: settings.hasOfferedConnect) {
+            Task { [connectWindow] in await connectWindow.offer() }
+        } else if settings.searchPath.isEmpty {
             Task { if let path = try? await LoginShell.searchPath() { settings.searchPath = path } }
         }
     }

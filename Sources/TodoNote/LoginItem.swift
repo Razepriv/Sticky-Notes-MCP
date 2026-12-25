@@ -9,7 +9,8 @@ enum LoginItem {
     static var needsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
 
     /// The first time the app runs from the Applications folder it turns this on by itself, and never again: once the
-    /// user has turned it off, it stays off. A trial, or a copy in a build folder, never does.
+    /// user has turned it off, it stays off. A trial, or a copy in a build folder, never does. The offer to connect the
+    /// agents follows the same rule.
     static func isFirstStart(app: URL, isTrial: Bool, hasBeenSet: Bool) -> Bool {
         let folder = app.deletingLastPathComponent().path
         return !isTrial && !hasBeenSet && [URL.applicationDirectory.path, NSHomeDirectory() + "/Applications", "/Applications"].contains(folder)

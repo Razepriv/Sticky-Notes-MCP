@@ -253,6 +253,8 @@ For `review` and `todo` items, and questions with no known chat, Approve works t
 
 ## Connecting agents
 
+The first time the app opens from the Applications folder, it offers one button that connects every agent it finds. The window lists the changes, and nothing changes until the user presses the button. It comes once, and not at all if every agent found is already connected.
+
 **Connect agents…** has a Connect and a Disconnect button for each agent.
 
 1. The app asks your login shell for its `PATH`, remembers it, and finds `claude` and `codex` there.

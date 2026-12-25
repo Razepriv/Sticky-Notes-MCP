@@ -47,6 +47,8 @@ final class Settings {
     var hasAPI: Bool { didSet { defaults.set(hasAPI, forKey: "hasAPI") } }
     /// Whether the app has turned on Open at login once. After that it is the user's choice alone.
     var hasSetLogin: Bool { didSet { defaults.set(hasSetLogin, forKey: "hasSetLogin") } }
+    /// Whether the app has offered to connect the agents. It does that once.
+    var hasOfferedConnect: Bool { didSet { defaults.set(hasOfferedConnect, forKey: "hasOfferedConnect") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -62,5 +64,6 @@ final class Settings {
         volume = min(1, max(0, defaults.object(forKey: "volume") as? Double ?? 0.5))
         hasAPI = defaults.bool(forKey: "hasAPI")
         hasSetLogin = defaults.bool(forKey: "hasSetLogin")
+        hasOfferedConnect = defaults.bool(forKey: "hasOfferedConnect")
     }
 }

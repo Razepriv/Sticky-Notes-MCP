@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import TodoCore
@@ -481,5 +482,78 @@ struct ConnectorTests {
         let add = try #require(changes.firstIndex { $0.hasPrefix("Run: codex mcp add") })
         #expect(remove < add)
         #expect(connector.disconnectingChanges.contains("Run: codex mcp remove todo-note"))
+    }
+
+    // MARK: The offer on the first start
+
+    /// Stand-ins for both agents that share one home folder, and the window that would offer to connect them.
+    private func offerSetUp(_ agents: [Agent] = [.claude, .codex]) throws -> (app: App, home: URL, window: ConnectWindow, connections: [Connection]) {
+        _ = NSApplication.shared
+        let (app, connector) = try setUp(.claude)
+        try FileManager.default.removeItem(at: app.folder.appending(path: "bin/claude"))
+        for agent in agents { try app.standIn(for: agent, agent == .claude ? claudeCommand : codexCommand) }
+        let connections = [Agent.claude, .codex].map { Connection(agent: $0, settings: app.settings, helper: connector.helper, home: connector.home) }
+        return (app, connector.home, ConnectWindow(settings: app.settings, helper: connector.helper, home: connector.home), connections)
+    }
+
+    @Test func oneButtonConnectsBothAgents() async throws {
+        let (app, home, _, connections) = try offerSetUp()
+        let offer = Offer(connections)
+        #expect(offer.buttonTitle == "Connect Claude and Codex")
+        #expect(app.text("args") == nil)
+
+        await offer.connect()
+        #expect(offer.isDone && offer.waiting.isEmpty)
+        #expect(connections.map(\.state) == [.connected, .connected])
+        #expect(try read(home.appending(path: ".claude/settings.json")).contains("todo-note"))
+        #expect(try read(home.appending(path: ".codex/hooks.json")).contains("todo-note"))
+    }
+
+    @Test func theOfferLeavesOutWhatTheUserUnticksAndWhatIsNotThere() async throws {
+        let both = try offerSetUp()
+        let offer = Offer(both.connections)
+        offer.chosen.remove(.codex)
+        #expect(offer.buttonTitle == "Connect Claude")
+        await offer.connect()
+        #expect(both.connections.map(\.state) == [.connected, .notConnected])
+        #expect(!offer.isDone)
+
+        let one = try offerSetUp([.codex])
+        #expect(Offer(one.connections).buttonTitle == "Connect Codex")
+    }
+
+    @Test func anAgentThatFailsDoesNotStopTheOtherAndCanBeTriedAgain() async throws {
+        let (app, home, _, connections) = try offerSetUp()
+        defer { withExtendedLifetime(app) {} }
+        let file = home.appending(path: ".claude.json")
+        try write("not json", to: file)
+        let offer = Offer(connections)
+        await offer.connect()
+        #expect(connections.map(\.state) == [.notConnected, .connected])
+        #expect(try #require(connections[0].message).contains("nothing was changed"))
+        #expect(try read(file) == "not json")
+        #expect(offer.buttonTitle == "Connect Claude")
+
+        try write("{}", to: file)
+        await offer.connect()
+        #expect(offer.isDone)
+    }
+
+    @Test func theOfferComesOnceAndOnlyWhenThereIsSomethingToConnect() async throws {
+        let (app, _, window, connections) = try offerSetUp()
+        let path = app.settings.searchPath
+        await window.offer { throw Command.Failure(description: "no answer") }
+        #expect(window.offerWindow == nil && !app.settings.hasOfferedConnect)
+
+        await window.offer { path }
+        #expect(window.offerWindow?.isVisible == true && app.settings.hasOfferedConnect)
+        window.offerWindow?.close()
+        // Opening the window changes nothing by itself.
+        #expect(app.text("args") == nil && connections.map(\.state) == [.notConnected, .notConnected])
+
+        await Offer(connections).connect()
+        let later = ConnectWindow(settings: app.settings, helper: "/nowhere", home: app.folder.appending(path: "home"))
+        await later.offer { path }
+        #expect(later.offerWindow == nil)
     }
 }

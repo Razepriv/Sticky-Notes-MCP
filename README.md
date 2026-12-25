@@ -45,12 +45,9 @@ This builds `TodoNote.app` and puts it in your Applications folder. Open it from
 
 ## Connect Claude Code or Codex
 
-1. Right-click the note and choose **Connect agents…**.
-2. Press **Connect** beside Claude or Codex.
-3. Read the list of changes and confirm. Your settings files are copied first.
-4. In Codex, review the new hooks with `/hooks`.
+The first time you open the app from Applications, it finds the agents on your Mac and offers one button that connects them. The window lists every change first, and your settings files are copied before anything changes. In Codex, review the new hooks with `/hooks` afterwards.
 
-**Disconnect** in the same window takes out everything Todo Note added.
+To do it later, right-click the note, choose **Connect agents…** and press **Connect** beside Claude or Codex. **Disconnect** in the same window takes out everything Todo Note added.
 
 <details>
 <summary>What connecting changes</summary>
