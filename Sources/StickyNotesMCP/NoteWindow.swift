@@ -10,7 +10,7 @@ final class NotePanel: NSPanel {
     init() {
         super.init(contentRect: CGRect(x: 0, y: 0, width: Style.width, height: 60),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        title = "Todo Note"
+        title = "Sticky Notes MCP"
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
         // The paper draws its own shadow.
@@ -141,7 +141,7 @@ final class NoteWindow: NSObject, NSWindowDelegate {
         let count = model.waitingCount
         let title = count == 0 ? "" : " \(count)"
         if button.title != title { button.title = title }
-        button.setAccessibilityLabel("Todo Note, \(count) waiting")
+        button.setAccessibilityLabel("Sticky Notes MCP, \(count) waiting")
     }
 
     // MARK: Position
@@ -383,6 +383,12 @@ final class NoteWindow: NSObject, NSWindowDelegate {
             creature.setAsleep(false)
             creature.notice()
             player.play(.arrive)
+            if showsList { stage.feel(.landed, after: ItemRow.landing) }
+        }
+        model.onDeparture = { [weak self] in
+            guard let self, showsList else { return }
+            // Once the rows have moved up. By then the creature is back on the note after its throw.
+            stage.feel(.lightened, after: 0.3)
         }
         model.onStar = { [weak self] in
             creature.cheer()
@@ -398,8 +404,10 @@ final class NoteWindow: NSObject, NSWindowDelegate {
     }
 
     /// Whether there is a list in sight for the creature to work on.
-    private var canShow: Bool {
-        panel.isVisible && peeling == nil && model.page == .list && (model.settings.place == .menuBar || !model.settings.isRolledUp)
+    private var canShow: Bool { showsList && peeling == nil }
+
+    private var showsList: Bool {
+        panel.isVisible && model.page == .list && (model.settings.place == .menuBar || !model.settings.isRolledUp)
     }
 
     /// A row that has been scrolled out of sight has no place.
@@ -528,11 +536,14 @@ final class NoteWindow: NSObject, NSWindowDelegate {
         sheet.hasPad = 0
         let held = PeelingSheet(Peel(size: size, rest: CGSize(width: Double(sheet.tip.x), height: Double(sheet.tip.y))))
         peeling = held
-        var framesLeft = 5
+        var framesLeft = 5, hasLeft = false
         play(on: Overlay(frame: frame, above: panel), { [weak self] layer, time in
             held.peel.step(time)
-            sheet.tip = SIMD2(Float(held.peel.x.value), Float(held.peel.y.value))
+            sheet.tip = SIMD2(Float(max(held.peel.x.value, 0)), Float(max(held.peel.y.value, 0)))
             sheet.opacity = Float(held.peel.opacity)
+            sheet.radius = Float(held.peel.bend.value)
+            // The pad gives way as the last of the sheet comes off it.
+            if held.peel.end == .turned, held.peel.progress > 0.5, !hasLeft { hasLeft = true; self?.stage.feel(.turned) }
             PaperRenderer.shared?.draw(sheet, words: words, in: layer)
             guard held.peel.isOver else { return true }
             guard held.peel.end == .fellBack else { return false }

@@ -17,7 +17,7 @@ struct RepairTests {
     }
 
     @Test func aDamagedNoteIsSetAsideAndReplaced() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("this is not a database, but it is long enough to look like one".utf8)
@@ -33,7 +33,7 @@ struct RepairTests {
     }
 
     @Test func aNoteDamagedInTheMiddleIsNoticed() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
             let store = try Store(folder: folder)
@@ -51,7 +51,7 @@ struct RepairTests {
     }
 
     @Test func theSideFilesAreSetAsideWithTheDamagedFile() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("this is not a database, but it is long enough to look like one".utf8)
@@ -69,7 +69,7 @@ struct RepairTests {
     }
 
     @Test func aNoteLockedByAnotherConnectionIsThrownAtAndNotRenamed() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
             let store = try Store(folder: folder)

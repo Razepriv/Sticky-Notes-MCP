@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
-  title: Todo Note API
+  title: Sticky Notes MCP API
   version: 1.0.0
   summary: Add, read and close items on the sticky note from your own scripts.
   description: >-
-    Off by default. Turn it on in Todo Note's settings, and copy the token there.
+    Off by default. Turn it on in Sticky Notes MCP's settings, and copy the token there.
     It listens on this Mac only and refuses web pages. It cannot approve items,
     because approving can tell an agent to go ahead.
   license: {name: MIT, identifier: MIT}

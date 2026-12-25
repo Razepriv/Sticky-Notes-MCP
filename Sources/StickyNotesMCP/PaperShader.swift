@@ -340,10 +340,10 @@ fragment float4 ballFragment(Crumb in [[stage_in]], constant Ball &ball [[buffer
     float3 n = normalize(cross(dfdx(in.p), dfdy(in.p)));
     if (n.z < 0) n = -n;
     float3 color = paper(ball.place + in.uv * ball.size, ball.sheet, false, ball.paper);
-    float light = 0.50 + 0.52 * max(dot(n, lightDirection), 0.0) / lightDirection.z;
+    float light = 0.68 + 0.35 * max(dot(n, lightDirection), 0.0) / lightDirection.z;
     // Deep in the folds it is darker.
     float depth = mix(1.0, smoothstep(0.35, 1.0, length(in.local) / ball.radius), smoothstep(0.45, 1.0, ball.crumple));
-    color *= mix(1.0, light * mix(0.62, 1.0, depth), smoothstep(0.0, 0.25, ball.crumple));
+    color *= mix(1.0, light * mix(0.78, 1.0, depth), smoothstep(0.0, 0.25, ball.crumple));
     float4 ink = picture.sample(linear, in.uv);
     color = ink.rgb + color * (1 - ink.a);
     return float4(min(color, 1.0), 1) * ball.opacity;

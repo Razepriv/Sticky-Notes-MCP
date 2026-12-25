@@ -12,7 +12,7 @@
     "context_window_size": 1000000
   },
   "hook_event_name": "PostToolUse",
-  "tool_name": "mcp__todo-note__add_item",
+  "tool_name": "mcp__sticky-notes__add_item",
   "tool_input": {
     "kind": "review",
     "title": "Probe",
@@ -21,13 +21,13 @@
   "tool_response": [
     {
       "type": "text",
-      "text": "Added to the note. [todo-note-item:33333333-3333-4333-8333-333333333333]"
+      "text": "Added to the note. [sticky-notes-item:33333333-3333-4333-8333-333333333333]"
     }
   ],
   "tool_use_id": "toolu_01DwUeshft3VLbqAkbKYtKtV",
   "duration_ms": 4,
   "mcp_server": {
-    "name": "todo-note",
+    "name": "sticky-notes",
     "source": "dynamic"
   }
 }

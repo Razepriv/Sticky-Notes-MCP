@@ -1,10 +1,10 @@
 import Foundation
 import Testing
 @testable import TodoCore
-@testable import todo_note
+@testable import sticky_notes
 
 final class MCPServerTests {
-    let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+    let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
     let store: Store
     let server: MCPServer
 
@@ -36,7 +36,7 @@ final class MCPServerTests {
     @Test func introducesItself() throws {
         let result = try #require(try send("initialize", ["protocolVersion": "2025-11-25"])["result"] as? [String: Any])
         #expect(result["protocolVersion"] as? String == "2025-11-25")
-        #expect((result["serverInfo"] as? [String: Any])?["name"] as? String == "todo-note")
+        #expect((result["serverInfo"] as? [String: Any])?["name"] as? String == "sticky-notes")
         #expect(MCPServer.instructions.count <= 512)
     }
 

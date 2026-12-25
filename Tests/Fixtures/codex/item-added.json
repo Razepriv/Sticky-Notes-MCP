@@ -6,7 +6,7 @@
   "hook_event_name": "PostToolUse",
   "model": "stand-in",
   "permission_mode": "bypassPermissions",
-  "tool_name": "mcp__todo_note__add_item",
+  "tool_name": "mcp__sticky_notes__add_item",
   "tool_input": {
     "kind": "review",
     "title": "Probe",
@@ -16,7 +16,7 @@
     "content": [
       {
         "type": "text",
-        "text": "Added to the note. [todo-note-item:33333333-3333-4333-8333-333333333333]"
+        "text": "Added to the note. [sticky-notes-item:33333333-3333-4333-8333-333333333333]"
       }
     ],
     "isError": false

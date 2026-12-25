@@ -19,7 +19,7 @@ final class SettingsWindow {
         if window == nil {
             let host = NSHostingController(rootView: SettingsView(settings: settings, api: api, onPlace: onPlace))
             let window = NSWindow(contentViewController: host)
-            window.title = "Todo Note Settings"
+            window.title = "Sticky Notes MCP Settings"
             window.styleMask = [.titled, .closable, .resizable]
             window.setContentSize(CGSize(width: 460, height: 640))
             window.contentMinSize = CGSize(width: 420, height: 360)

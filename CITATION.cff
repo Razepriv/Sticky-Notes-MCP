@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: If you use this software, please cite it as below.
-title: "Todo Note: a sticky note for macOS that shows what Claude Code and Codex are waiting on"
+title: "Sticky Notes MCP: a sticky note for macOS that shows what Claude Code and Codex are waiting on"
 abstract: >-
-  Todo Note is an open-source macOS app that collects questions, permission
+  Sticky Notes MCP is an open-source macOS app that collects questions, permission
   requests, finished work and to-dos from Claude Code and Codex on one sticky
   note, using an MCP server, hooks and a local REST API.
 type: software

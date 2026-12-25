@@ -15,11 +15,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminationSignal: (any DispatchSourceSignal)?
 
     override init() {
-        // TODO_NOTE_HOME gives a trial its own note and settings, as it does for the helper.
-        let home = ProcessInfo.processInfo.environment["TODO_NOTE_HOME"].map { URL(filePath: $0) }
+        // STICKY_NOTES_HOME gives a trial its own note and settings, as it does for the helper.
+        let home = ProcessInfo.processInfo.environment["STICKY_NOTES_HOME"].map { URL(filePath: $0) }
         isTrial = home != nil
-        let settings = Settings(defaults: home == nil ? .standard : UserDefaults(suiteName: "io.github.razepriv.todo-note.trial") ?? .standard)
-        folder = home ?? .libraryDirectory.appending(path: "Application Support/TodoNote")
+        let settings = Settings(defaults: home == nil ? .standard : UserDefaults(suiteName: "io.github.razepriv.sticky-notes.trial") ?? .standard)
+        folder = home ?? .libraryDirectory.appending(path: "Application Support/StickyNotesMCP")
         model = NoteModel(folder: folder, settings: settings)
         connectWindow = ConnectWindow(settings: settings)
         api = APIControl(settings: settings, folder: folder)

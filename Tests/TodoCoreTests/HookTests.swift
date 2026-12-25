@@ -7,7 +7,7 @@ struct HookTests {
         ["content": [["type": "text", "text": HookHandler.receipt(for: id)]]]
     }
 
-    @Test(arguments: ["mcp__todo-note__add_item", "mcp__todo_note__add_item"])
+    @Test(arguments: ["mcp__sticky-notes__add_item", "mcp__sticky_notes__add_item"])
     func attachesAnItemToTheChatThatAddedIt(tool: String) throws {
         let note = try Note()
         let id = try note.store.add(Draft(kind: .review, title: "Check"), agent: .claude, folder: "/elsewhere")
@@ -48,7 +48,7 @@ struct HookTests {
         #expect(try note.titles() == ["Check the page"])
     }
 
-    @Test(arguments: ["mcp__todo-note__add_item", "mcp__todo_note__add_item"])
+    @Test(arguments: ["mcp__sticky-notes__add_item", "mcp__sticky_notes__add_item"])
     func ignoresPermissionRequestsForItsOwnTools(tool: String) throws {
         let note = try Note()
         try note.hook("PermissionRequest", ["tool_name": tool])

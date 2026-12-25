@@ -2,7 +2,7 @@ import Foundation
 import JavaScriptCore
 import TodoCore
 
-/// Adds Todo Note's own entries to an agent's JSON settings, and takes them out again.
+/// Adds Sticky Notes MCP's own entries to an agent's JSON settings, and takes them out again.
 /// JavaScript does the editing because, unlike Foundation, it keeps everything else in its order.
 struct AgentSettings {
     struct Unreadable: Error, CustomStringConvertible { let description: String }
@@ -16,7 +16,7 @@ struct AgentSettings {
     }
 
     /// Lets Claude use the note's two tools without asking. Codex keeps this setting elsewhere.
-    var rule: String? { agent == .claude ? "mcp__todo-note__*" : nil }
+    var rule: String? { agent == .claude ? "mcp__sticky-notes__*" : nil }
 
     func adding(helper: String, to text: String) throws -> String { try edit(text, command: command(helper)) }
 
@@ -42,7 +42,7 @@ struct AgentSettings {
           const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
           // Only a command that is nothing but our helper: its path as shellQuoted writes it, or a plain absolute path.
           const isOurs = hook => isObject(hook) && typeof hook.command === "string" &&
-            /^(?:'(?:[^']|'\\'')*\/todo-note'|\/[^\s'"]*\/todo-note) hook (?:claude|codex)$/.test(hook.command);
+            /^(?:'(?:[^']|'\\'')*\/sticky-notes'|\/[^\s'"]*\/sticky-notes) hook (?:claude|codex)$/.test(hook.command);
           const expect = (isFine, name) => { if (!isFine) throw new Error(name + " is not in the expected form"); };
 
           const settings = text.trim() === "" ? {} : JSON.parse(text);

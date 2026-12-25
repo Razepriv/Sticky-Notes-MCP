@@ -19,13 +19,15 @@ final class PaperStage: NSView {
     private var lastTime: CFTimeInterval = 0
     private var hasDrawn = false
 
-    private var height = Spring(150, response: 0.4)
-    private var corner = Spring(PaperStage.restingCorner, response: 0.32, damping: 0.72)
+    /// Goes a little too far and comes back, as paper does.
+    private var height = Spring(150, response: 0.42, damping: 0.78)
+    private var corner = Spring(PaperStage.restingCorner, response: 0.32, damping: 0.55)
     private var pin = Spring(0, response: 0.3, damping: 0.6)
     private var roll = Spring(0, response: 0.4)
     private var lift = Spring(1, response: 0.35, damping: 0.85)
-    /// The angle of the note as it hangs from its pin, in radians.
-    private var sway = Spring(0, response: 0.62, damping: 0.30)
+    private var pendulum = Pendulum()
+    /// What the note will feel, and in how many seconds.
+    private var nudges: [(nudge: Pendulum.Nudge, time: Double)] = []
     private var lastMove: (x: Double, time: CFTimeInterval)?
 
     var look: Look {
@@ -48,7 +50,6 @@ final class PaperStage: NSView {
         self.look = look
         super.init(frame: .zero)
         wantsLayer = true
-        sway.precision = 0.0004
         pin.precision = 0.002
         clip.clipsToBounds = true
         clip.addSubview(words)
@@ -108,14 +109,29 @@ final class PaperStage: NSView {
         guard !reducesMotion else { return }
         let now = CACurrentMediaTime()
         if let lastMove, now > lastMove.time, now - lastMove.time < 0.15 {
-            let speed = (x - lastMove.x) / (now - lastMove.time)
-            // The swing has to stay inside the margins.
-            let most = min(0.075, atan(17 / max(height.value, 1)))
-            sway.target = max(-most, min(most, -speed * 0.00009))
+            pendulum.drag((x - lastMove.x) / (now - lastMove.time))
         }
         lastMove = (x, now)
         lift.target = 1.9
         start()
+    }
+
+    /// Something happens to the paper: it swings from its pin, comes off the surface for a moment, and its corner flutters.
+    func feel(_ nudge: Pendulum.Nudge, after delay: Double = 0) {
+        guard !reducesMotion, window?.isVisible == true else { return }
+        nudges.append((nudge, delay))
+        start()
+    }
+
+    private func stepNudges(_ time: Double) {
+        for index in nudges.indices { nudges[index].time -= time }
+        for (nudge, _) in nudges.filter({ $0.time <= 0 }) {
+            pendulum.knock(nudge)
+            // Pressed down by what lands, and freed by what goes.
+            lift.velocity += nudge == .landed ? -5 : 9
+            if roll.target == 0 { corner.velocity += nudge == .landed ? 170 : 300 }
+        }
+        nudges.removeAll { $0.time <= 0 }
     }
 
     /// Takes a key path, because drawing reads the springs before this returns.
@@ -146,20 +162,23 @@ final class PaperStage: NSView {
     @objc private func tick(_ link: CADisplayLink) {
         let now = CACurrentMediaTime(), time = now - lastTime
         lastTime = now
-        if let lastMove, now - lastMove.time > 0.05 { sway.target = 0 }
+        if let lastMove, now - lastMove.time > 0.05 { pendulum.letGo() }
         if lastMove != nil, !isHeld() {
             lastMove = nil
-            sway.target = 0
+            pendulum.letGo()
             lift.target = 1
         }
         let wasSettled = height.isAtRest
-        for spring in [\PaperStage.height, \.corner, \.pin, \.roll, \.lift, \.sway] { self[keyPath: spring].step(time) }
+        stepNudges(time)
+        for spring in [\PaperStage.height, \.corner, \.pin, \.roll, \.lift] { self[keyPath: spring].step(time) }
+        pendulum.length = height.value
+        pendulum.step(time)
         // Settling makes the window smaller, which draws. Two pictures of different sizes in one update of the screen can
         // come out in the wrong order, so there is only ever one.
         hasDrawn = false
         if !wasSettled, height.isAtRest { onSettled() }
         if !hasDrawn { draw() }
-        if lastMove == nil, [height, corner, pin, roll, lift, sway].allSatisfy(\.isAtRest) { stop() }
+        if lastMove == nil, nudges.isEmpty, [height, corner, pin, roll, lift, pendulum.angle].allSatisfy(\.isAtRest) { stop() }
     }
 
     /// The paper as it is now, for this view or for a sheet that is peeled off it.
@@ -171,7 +190,7 @@ final class PaperStage: NSView {
         let folded = Float(max(corner.value, 0))
         sheet.tip = SIMD2(folded, folded * 0.86)
         sheet.roll = Float(max(roll.value, 0))
-        sheet.lift = Float(lift.value)
+        sheet.lift = Float(max(lift.value, 0.3))
         sheet.pin = Float(pin.value)
         sheet.hasPin = hasPin ? 1 : 0
         sheet.scale = Float(paper.scale)
@@ -201,10 +220,10 @@ final class PaperStage: NSView {
 
     /// Turns everything around the pin.
     private var swayTransform: CATransform3D {
-        guard sway.value != 0, let layer else { return CATransform3DIdentity }
+        guard pendulum.angle.value != 0, let layer else { return CATransform3DIdentity }
         let x = bounds.width / 2 - layer.anchorPoint.x * bounds.width
         let y = bounds.height - Style.margins.top - 12 - layer.anchorPoint.y * bounds.height
-        return CATransform3DTranslate(CATransform3DRotate(CATransform3DMakeTranslation(x, y, 0), sway.value, 0, 0, 1), -x, -y, 0)
+        return CATransform3DTranslate(CATransform3DRotate(CATransform3DMakeTranslation(x, y, 0), pendulum.angle.value, 0, 0, 1), -x, -y, 0)
     }
 
     override func setFrameSize(_ size: NSSize) {

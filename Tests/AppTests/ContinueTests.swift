@@ -2,7 +2,7 @@ import Foundation
 import SQLite3
 import Testing
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 /// Continuing an agent after Approve, with scripts standing in for `claude` and `codex`.
 @MainActor

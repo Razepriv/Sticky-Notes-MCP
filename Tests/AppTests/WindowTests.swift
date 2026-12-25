@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 /// Where the note goes. Screen coordinates start at the bottom left.
 @MainActor
@@ -72,7 +72,7 @@ struct WindowTests {
     }
 
     @Test func remembersTheUsersChoices() throws {
-        let name = "todo-note-tests-\(UUID().uuidString)"
+        let name = "sticky-notes-tests-\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let defaults = try #require(UserDefaults(suiteName: name))
         let settings = Settings(defaults: defaults)
@@ -91,8 +91,8 @@ struct WindowTests {
     }
 
     @Test func aSecondCopyDoesNotGetTheLockOfANote() {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-lock-\(UUID().uuidString)")
-        let other = FileManager.default.temporaryDirectory.appending(path: "todo-note-lock-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-lock-\(UUID().uuidString)")
+        let other = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-lock-\(UUID().uuidString)")
         defer { for dir in [folder, other] { try? FileManager.default.removeItem(at: dir) } }
         #expect(NoteLock.take(in: folder))
         #expect(!NoteLock.take(in: folder))

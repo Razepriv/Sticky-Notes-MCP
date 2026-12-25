@@ -19,7 +19,7 @@ struct Command: Equatable, Sendable {
     func run(limit: TimeInterval) async throws -> String {
         try Task.checkCancellation()
         // A file, not a pipe: something the program leaves running could keep a pipe open for ever.
-        let output = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString).txt")
+        let output = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString).txt")
         guard FileManager.default.createFile(atPath: output.path, contents: nil, attributes: [.posixPermissions: 0o600])
         else { throw Failure(description: "cannot write a temporary file") }
         defer { try? FileManager.default.removeItem(at: output) }

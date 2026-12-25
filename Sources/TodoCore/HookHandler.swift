@@ -136,7 +136,7 @@ public struct HookHandler {
     }
 
     private func attachItem(_ event: [String: Any], to chat: Chat) throws -> Bool {
-        let addTools = ["mcp__todo-note__add_item", "mcp__todo_note__add_item"]
+        let addTools = ["mcp__sticky-notes__add_item", "mcp__sticky_notes__add_item"]
         guard let tool = event["tool_name"] as? String, addTools.contains(tool),
               let id = Self.itemID(in: event["tool_response"]) else { return false }
         try store.attach(itemID: id, to: chat)
@@ -144,18 +144,18 @@ public struct HookHandler {
     }
 
     /// The text `add_item` returns. Agents wrap tool results differently, so the ID is found by its marker.
-    public static func receipt(for itemID: String) -> String { "Added to the note. [todo-note-item:\(itemID)]" }
+    public static func receipt(for itemID: String) -> String { "Added to the note. [sticky-notes-item:\(itemID)]" }
 
     static func itemID(in response: Any?) -> String? {
         guard let response,
               let data = try? JSONSerialization.data(withJSONObject: response, options: .fragmentsAllowed),
-              let match = String(decoding: data, as: UTF8.self).firstMatch(of: /\[todo-note-item:([0-9a-f-]{36})\]/)
+              let match = String(decoding: data, as: UTF8.self).firstMatch(of: /\[sticky-notes-item:([0-9a-f-]{36})\]/)
         else { return nil }
         return String(match.1)
     }
 
     private func isOwnTool(_ name: String) -> Bool {
-        name.replacing("-", with: "_").hasPrefix("mcp__todo_note__")
+        name.replacing("-", with: "_").hasPrefix("mcp__sticky_notes__")
     }
 
     private func savedName(_ event: [String: Any]) -> String? {

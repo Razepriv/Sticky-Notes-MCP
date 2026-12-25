@@ -1,5 +1,7 @@
 # Todo Note Part 1: Engine Implementation Plan
 
+> Written when the app was still called Todo Note. It is now Sticky Notes MCP.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Claude Code and Codex can add items to a local database that knows which chat each item came from and clears items when they are dealt with.

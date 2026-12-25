@@ -3,7 +3,7 @@ import Testing
 @testable import TodoCore
 
 struct APITests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-api-\(UUID().uuidString)")
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-api-\(UUID().uuidString)")
     private let token = String(repeating: "a1", count: 32)
     private var api: API { API(folder: folder, token: token) }
 

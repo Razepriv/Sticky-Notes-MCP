@@ -2,11 +2,11 @@ import AppKit
 import Foundation
 import Testing
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 /// Editing the agents' settings text.
 struct AgentSettingsTests {
-    private let helper = "/Applications/TodoNote.app/Contents/Helpers/todo-note"
+    private let helper = "/Applications/StickyNotesMCP.app/Contents/Helpers/sticky-notes"
     private let existing = """
         {
           "model": "opus",
@@ -49,11 +49,11 @@ struct AgentSettingsTests {
 
     @Test func addsEveryEventOnceHoweverOftenItConnects() throws {
         let settings = AgentSettings(agent: .claude)
-        let old = try settings.adding(helper: "/old/place/todo-note", to: existing)
+        let old = try settings.adding(helper: "/old/place/sticky-notes", to: existing)
         let text = try settings.adding(helper: helper, to: old)
         #expect(!text.contains("/old/place"))
         #expect(text.components(separatedBy: "'\(helper)' hook claude").count - 1 == 7)
-        #expect(text.components(separatedBy: "mcp__todo-note__*").count - 1 == 1)
+        #expect(text.components(separatedBy: "mcp__sticky-notes__*").count - 1 == 1)
         for event in ["UserPromptSubmit", "PermissionRequest", "Notification", "PostToolUse", "PostToolUseFailure", "Stop", "Interrupt"] {
             #expect(text.contains("\"\(event)\": ["))
         }
@@ -78,11 +78,11 @@ struct AgentSettingsTests {
                     "hooks": [
                       {
                         "type": "command",
-                        "command": "/x/todo-note hook claude"
+                        "command": "/x/sticky-notes hook claude"
                       },
                       {
                         "type": "command",
-                        "command": "say todo-note"
+                        "command": "say sticky-notes"
                       }
                     ]
                   }
@@ -91,8 +91,8 @@ struct AgentSettingsTests {
             }
             """
         let result = try AgentSettings(agent: .claude).removing(from: text)
-        #expect(result.contains("say todo-note"))
-        #expect(!result.contains("/x/todo-note"))
+        #expect(result.contains("say sticky-notes"))
+        #expect(!result.contains("/x/sticky-notes"))
     }
 
     @Test(arguments: ["{ not json", "[]", "null", #"{"hooks": []}"#, #"{"hooks": {"Stop": {}}}"#, #"{"permissions": {"allow": "x"}}"#])
@@ -106,9 +106,9 @@ struct AgentSettingsTests {
                 "Stop": [
                   {
                     "hooks": [
-                      {"type": "command", "command": "make && ~/bin/todo-note hook claude"},
-                      {"type": "command", "command": "/x/todo-note hook claude"},
-                      {"type": "command", "command": "'/a b/it'\\''s/todo-note' hook codex"}
+                      {"type": "command", "command": "make && ~/bin/sticky-notes hook claude"},
+                      {"type": "command", "command": "/x/sticky-notes hook claude"},
+                      {"type": "command", "command": "'/a b/it'\\''s/sticky-notes' hook codex"}
                     ]
                   }
                 ]
@@ -116,14 +116,14 @@ struct AgentSettingsTests {
             }
             """#
         let result = try AgentSettings(agent: .claude).removing(from: text)
-        #expect(result.contains("make && ~/bin/todo-note hook claude"))
-        #expect(!result.contains("/x/todo-note"))
+        #expect(result.contains("make && ~/bin/sticky-notes hook claude"))
+        #expect(!result.contains("/x/sticky-notes"))
         #expect(!result.contains("/a b/"))
     }
 
     @Test func aHelperPathWithSpacesAndQuotesIsOursToo() throws {
         let settings = AgentSettings(agent: .codex)
-        let connected = try settings.adding(helper: #"/Users/me/Todo's "Notes"/todo-note"#, to: "")
+        let connected = try settings.adding(helper: #"/Users/me/Todo's "Notes"/sticky-notes"#, to: "")
         #expect(settings.isPresent(in: connected))
         #expect(!settings.isPresent(in: try settings.removing(from: connected)))
     }
@@ -146,11 +146,11 @@ struct ConnectorTests {
         data = json.loads(text) if text.strip() else {}
         servers = data.get("mcpServers", {})
         if args[1] == "add":
-            if "todo-note" in servers: sys.exit(1)
+            if "sticky-notes" in servers: sys.exit(1)
             dash = args.index("--")
-            servers["todo-note"] = {"type": "stdio", "command": args[dash + 1], "args": args[dash + 2:]}
-        elif "todo-note" in servers:
-            del servers["todo-note"]
+            servers["sticky-notes"] = {"type": "stdio", "command": args[dash + 1], "args": args[dash + 2:]}
+        elif "sticky-notes" in servers:
+            del servers["sticky-notes"]
         else:
             sys.exit(1)
         data["mcpServers"] = servers
@@ -165,7 +165,7 @@ struct ConnectorTests {
         /usr/bin/python3 - "$HOME/$FILE" "$@" <<'PY'
         import os, sys
         path, args = sys.argv[1], sys.argv[2:]
-        heading = "[mcp_servers.todo-note]"
+        heading = "[mcp_servers.sticky-notes]"
         lines = open(path).read().splitlines(True) if os.path.exists(path) else []
         kept, skipping = [], False
         for line in lines:
@@ -185,7 +185,7 @@ struct ConnectorTests {
     private func setUp(_ agent: Agent, helperFolder: String = "helpers") throws -> (app: App, connector: Connector) {
         let app = try App()
         try app.standIn(for: agent, agent == .claude ? claudeCommand : codexCommand)
-        let helper = app.folder.appending(path: helperFolder).appending(path: "todo-note")
+        let helper = app.folder.appending(path: helperFolder).appending(path: "sticky-notes")
         try FileManager.default.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
         _ = FileManager.default.createFile(atPath: helper.path, contents: nil, attributes: [.posixPermissions: 0o755])
         let home = app.folder.appending(path: "home")
@@ -222,19 +222,19 @@ struct ConnectorTests {
         #expect(connector.state == .connected)
         let text = try read(connector.hooksFile)
         #expect(text.contains("\"model\": \"opus\""))
-        #expect(text.contains("mcp__todo-note__*"))
-        #expect(app.text("args") == "mcp add --scope user todo-note -- \(connector.helper) mcp claude\n")
+        #expect(text.contains("mcp__sticky-notes__*"))
+        #expect(app.text("args") == "mcp add --scope user sticky-notes -- \(connector.helper) mcp claude\n")
         let copy = try #require(try copies(in: connector.home.appending(path: ".claude")).first)
         #expect(copy.hasPrefix("settings.json.bak-20270115"))
         #expect(try read(connector.home.appending(path: ".claude/\(copy)")) == #"{"model": "opus"}"#)
 
         try await connector.disconnect()
         #expect(connector.state == .notConnected)
-        #expect(try !read(connector.hooksFile).contains("todo-note"))
-        #expect(try !read(connector.serverFile).contains("todo-note"))
+        #expect(try !read(connector.hooksFile).contains("sticky-notes"))
+        #expect(try !read(connector.serverFile).contains("sticky-notes"))
         #expect(app.text("args") == """
-            mcp add --scope user todo-note -- \(connector.helper) mcp claude
-            mcp remove --scope user todo-note
+            mcp add --scope user sticky-notes -- \(connector.helper) mcp claude
+            mcp remove --scope user sticky-notes
 
             """)
     }
@@ -259,21 +259,21 @@ struct ConnectorTests {
     @Test func aCodexSectionWithoutTheApprovalIsOnlyPartlyConnected() async throws {
         let (app, connector) = try setUp(.codex)
         defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
-        try write("[mcp_servers.todo-note]\ncommand = \"x\"\n", to: connector.serverFile)
+        try write("[mcp_servers.sticky-notes]\ncommand = \"x\"\n", to: connector.serverFile)
         try write(try AgentSettings(agent: .codex).adding(helper: connector.helper, to: ""), to: connector.hooksFile)
         #expect(connector.state == .partly)
-        try write("[mcp_servers.todo-note]\ndefault_tools_approval_mode = \"approve\"\ncommand = \"x\"\n", to: connector.serverFile)
+        try write("[mcp_servers.sticky-notes]\ndefault_tools_approval_mode = \"approve\"\ncommand = \"x\"\n", to: connector.serverFile)
         #expect(connector.state == .connected)
     }
 
     @Test func aHeadingWithACommentBehindItIsFound() async throws {
         let (app, connector) = try setUp(.codex)
         defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
-        try write("[mcp_servers.todo-note] # mine\ndefault_tools_approval_mode = \"approve\"\ncommand = \"x\"\n", to: connector.serverFile)
+        try write("[mcp_servers.sticky-notes] # mine\ndefault_tools_approval_mode = \"approve\"\ncommand = \"x\"\n", to: connector.serverFile)
         try write(try AgentSettings(agent: .codex).adding(helper: connector.helper, to: ""), to: connector.hooksFile)
         #expect(try connector.hasServer())
         #expect(connector.state == .connected)
-        #expect(connector.disconnectingChanges.contains("Run: codex mcp remove todo-note"))
+        #expect(connector.disconnectingChanges.contains("Run: codex mcp remove sticky-notes"))
     }
 
     @Test func theCopyLineNamesOnlyTheFilesThatExist() throws {
@@ -295,7 +295,7 @@ struct ConnectorTests {
         try await connector.connect()
         #expect(try read(connector.serverFile) == """
             kept = true
-            [mcp_servers.todo-note]
+            [mcp_servers.sticky-notes]
             default_tools_approval_mode = "approve"
             command = "\(connector.helper)"
 
@@ -309,12 +309,12 @@ struct ConnectorTests {
         let before = """
             [mcp_servers.other]
             command = "y"
-            # Codex writes [mcp_servers.todo-note]
+            # Codex writes [mcp_servers.sticky-notes]
             """ + "\n"
         try write(before, to: connector.serverFile)
         try await connector.connect()
         #expect(try read(connector.serverFile) == before + """
-            [mcp_servers.todo-note]
+            [mcp_servers.sticky-notes]
             default_tools_approval_mode = "approve"
             command = "\(connector.helper)"
 
@@ -382,7 +382,7 @@ struct ConnectorTests {
         let first = try #require(hookCopies.first { !$0.hasSuffix("-2") })
         let second = try #require(hookCopies.first { $0.hasSuffix("-2") })
         #expect(try read(connector.home.appending(path: ".claude/\(first)")) == #"{"model": "opus"}"#)
-        #expect(try read(connector.home.appending(path: ".claude/\(second)")).contains("mcp__todo-note__*"))
+        #expect(try read(connector.home.appending(path: ".claude/\(second)")).contains("mcp__sticky-notes__*"))
         let serverFirst = try #require(serverCopies.first { !$0.hasSuffix("-2") })
         #expect(try read(connector.home.appending(path: serverFirst)) == #"{"numStartups": 3}"#)
     }
@@ -399,7 +399,7 @@ struct ConnectorTests {
         #expect(app.text("args")?.contains(connector.helper) == true)
         try await connector.disconnect()
         #expect(connector.state == .notConnected)
-        #expect(try !read(connector.hooksFile).contains("todo-note"))
+        #expect(try !read(connector.hooksFile).contains("sticky-notes"))
     }
 
     @Test func disconnectRunsRemoveOnlyWhenThereIsAServer() async throws {
@@ -409,7 +409,7 @@ struct ConnectorTests {
         try await connector.disconnect()
         #expect(app.text("args") == nil)
         #expect(connector.state == .notConnected)
-        #expect(try !read(connector.hooksFile).contains("todo-note"))
+        #expect(try !read(connector.hooksFile).contains("sticky-notes"))
     }
 
     @Test func disconnectWhoseRemoveFailsStillTakesTheHooksOutAndSaysWhy() async throws {
@@ -419,7 +419,7 @@ struct ConnectorTests {
         let message = await problem { try await connector.disconnect() }
         #expect(message?.contains(".claude.json") == true)
         #expect(message?.contains("exit code 1") == true)
-        #expect(try !read(connector.hooksFile).contains("todo-note"))
+        #expect(try !read(connector.hooksFile).contains("sticky-notes"))
         #expect(connector.state == .partly)
     }
 
@@ -432,7 +432,7 @@ struct ConnectorTests {
         let message = await problem { try await withoutCommand.disconnect() }
         #expect(message?.contains("wasn't found") == true)
         #expect(message?.contains(".claude.json") == true)
-        #expect(try !read(connector.hooksFile).contains("todo-note"))
+        #expect(try !read(connector.hooksFile).contains("sticky-notes"))
         #expect(withoutCommand.state == .partly)
     }
 
@@ -450,8 +450,8 @@ struct ConnectorTests {
         try FileManager.default.removeItem(at: app.folder.appending(path: "fail-add"))
         try await connector.disconnect()
         #expect(connector.state == .notConnected)
-        #expect(try !read(connector.hooksFile).contains("todo-note"))
-        #expect(try !read(connector.serverFile).contains("todo-note"))
+        #expect(try !read(connector.hooksFile).contains("sticky-notes"))
+        #expect(try !read(connector.serverFile).contains("sticky-notes"))
     }
 
     @Test func aCodexAddThatWritesNothingFailsAndLeavesTheFileAlone() async throws {
@@ -471,17 +471,17 @@ struct ConnectorTests {
         defer { withExtendedLifetime(app) {} }  // Its folder, with the helper and the homes, goes with it.
         let without = connector.connectingChanges.joined(separator: "\n")
         #expect(!without.contains("mcp remove"))
-        #expect(without.contains("codex mcp add todo-note -- \(connector.helper) mcp codex"))
+        #expect(without.contains("codex mcp add sticky-notes -- \(connector.helper) mcp codex"))
         #expect(without.contains("~/.codex/hooks.json"))
         #expect(without.contains("~/.codex/config.toml"))
-        #expect(!connector.disconnectingChanges.contains("Run: codex mcp remove todo-note"))
+        #expect(!connector.disconnectingChanges.contains("Run: codex mcp remove sticky-notes"))
 
-        try write("[mcp_servers.todo-note]\ncommand = \"x\"\n", to: connector.serverFile)
+        try write("[mcp_servers.sticky-notes]\ncommand = \"x\"\n", to: connector.serverFile)
         let changes = connector.connectingChanges
-        let remove = try #require(changes.firstIndex(of: "Run: codex mcp remove todo-note"))
+        let remove = try #require(changes.firstIndex(of: "Run: codex mcp remove sticky-notes"))
         let add = try #require(changes.firstIndex { $0.hasPrefix("Run: codex mcp add") })
         #expect(remove < add)
-        #expect(connector.disconnectingChanges.contains("Run: codex mcp remove todo-note"))
+        #expect(connector.disconnectingChanges.contains("Run: codex mcp remove sticky-notes"))
     }
 
     // MARK: The offer on the first start
@@ -505,8 +505,8 @@ struct ConnectorTests {
         await offer.connect()
         #expect(offer.isDone && offer.waiting.isEmpty)
         #expect(connections.map(\.state) == [.connected, .connected])
-        #expect(try read(home.appending(path: ".claude/settings.json")).contains("todo-note"))
-        #expect(try read(home.appending(path: ".codex/hooks.json")).contains("todo-note"))
+        #expect(try read(home.appending(path: ".claude/settings.json")).contains("sticky-notes"))
+        #expect(try read(home.appending(path: ".codex/hooks.json")).contains("sticky-notes"))
     }
 
     @Test func theOfferLeavesOutWhatTheUserUnticksAndWhatIsNotThere() async throws {

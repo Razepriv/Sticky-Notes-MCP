@@ -1,4 +1,4 @@
-# Publishing Todo Note as an app
+# Publishing Sticky Notes MCP as an app
 
 Checked on 2026-12-25.
 
@@ -13,7 +13,7 @@ Checked on 2026-12-25.
 
 This fits the app best, because nothing about it has to change. macOS warns about downloaded apps that Apple has not checked, so the app has to be signed with a Developer ID and notarized.
 
-The icon, the identifier `io.github.razepriv.todo-note` and the script that does the signing are ready. What is left needs your Apple account.
+The icon, the identifier `io.github.razepriv.sticky-notes` and the script that does the signing are ready. What is left needs your Apple account.
 
 ### Once
 
@@ -25,10 +25,10 @@ The icon, the identifier `io.github.razepriv.todo-note` and the script that does
    ```
 
 3. **Make an app-specific password** at [account.apple.com](https://account.apple.com), under Sign-In and Security. Apple describes it [here](https://support.apple.com/en-us/102654).
-4. **Save it in the keychain** under a name, here `todo-note`. The command asks for your Apple ID, the app-specific password and the Team ID, which is the code in brackets in the certificate's name:
+4. **Save it in the keychain** under a name, here `sticky-notes`. The command asks for your Apple ID, the app-specific password and the Team ID, which is the code in brackets in the certificate's name:
 
    ```bash
-   xcrun notarytool store-credentials todo-note
+   xcrun notarytool store-credentials sticky-notes
    ```
 
 ### For every version
@@ -37,10 +37,10 @@ The icon, the identifier `io.github.razepriv.todo-note` and the script that does
 2. Build, sign, notarize and zip:
 
    ```bash
-   scripts/release.sh --identity "Developer ID Application: Name (TEAMID)" --profile todo-note
+   scripts/release.sh --identity "Developer ID Application: Name (TEAMID)" --profile sticky-notes
    ```
 
-   It sends the app to Apple, waits for the answer, and makes `.build/TodoNote-<version>.zip` with its SHA-256 beside it. It stops with a message if anything is missing or refused. It does not publish anything.
+   It sends the app to Apple, waits for the answer, and makes `.build/StickyNotesMCP-<version>.zip` with its SHA-256 beside it. It stops with a message if anything is missing or refused. It does not publish anything.
 3. Try the zip on another Mac or another user account: download it with a browser, unzip it, move the app to Applications and open it.
 4. Make a GitHub release and attach the zip and the `.sha256` file.
 
@@ -52,13 +52,15 @@ The icon, the identifier `io.github.razepriv.todo-note` and the script that does
 
 ## Mac App Store
 
-Apple's [review guidelines, 2.4.5](https://developer.apple.com/app-store/review/guidelines/) ask Mac apps to be sandboxed and self-contained, and not to start at login without consent. Todo Note does three things that go against this:
+Apple's [review guidelines, 2.4.5](https://developer.apple.com/app-store/review/guidelines/) ask Mac apps to be sandboxed and self-contained, and not to start at login without consent. Sticky Notes MCP does three things that go against this:
 
 - It edits the settings of Claude Code and Codex, which are outside its own folder.
 - It starts the `claude` and `codex` commands, and the agents start its helper.
 - It turns on start at login by itself the first time.
 
 A store version would be a smaller app: the note and the REST API, with the agents connected by a separate download or by hand. It has to ask before it starts at login. Whether Apple accepts that is not certain.
+
+The text and pictures for its page in the store are ready in [store/listing.md](store/listing.md).
 
 ## Microsoft Store
 

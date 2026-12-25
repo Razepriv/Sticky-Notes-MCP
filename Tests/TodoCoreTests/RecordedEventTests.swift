@@ -188,7 +188,7 @@ struct RecordedEventTests {
         #expect(review.chatID == chat.id)
     }
 
-    @Test(arguments: ["mcp__todo-note__list_items", "mcp__other__add_item"])
+    @Test(arguments: ["mcp__sticky-notes__list_items", "mcp__other__add_item"])
     func onlyAddItemAttachesAnItem(tool: String) throws {
         let id = try note.store.add(Draft(kind: .review, title: "Probe"), agent: .claude, folder: "/w")
         try send("claude/item-added", [

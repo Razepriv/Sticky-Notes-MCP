@@ -6,7 +6,7 @@ Please report it privately with [GitHub's private report form](https://github.co
 
 Only the newest version on `main` gets fixes.
 
-## What Todo Note protects against
+## What Sticky Notes MCP protects against
 
 - Text from agents that tries to be a command, a link or formatting
 - Web pages that try to reach the REST API

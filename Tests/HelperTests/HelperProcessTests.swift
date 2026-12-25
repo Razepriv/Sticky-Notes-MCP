@@ -7,20 +7,20 @@ private final class BundleMarker {}
 
 /// Runs the built helper as an agent would.
 final class HelperProcessTests {
-    let home = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+    let home = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
 
     /// Every test has ended its helpers by now, so the folder can go.
     deinit { try? FileManager.default.removeItem(at: home) }
 
     /// SwiftPM builds the helper next to the test bundle.
     static let helper = Bundle(for: BundleMarker.self).bundleURL
-        .deletingLastPathComponent().appending(path: "todo-note")
+        .deletingLastPathComponent().appending(path: "sticky-notes")
 
     func start(_ arguments: [String]) throws -> (process: Process, input: Pipe, output: Pipe) {
         let (process, input, output) = (Process(), Pipe(), Pipe())
         process.executableURL = Self.helper
         process.arguments = arguments
-        process.environment = ["TODO_NOTE_HOME": home.path]
+        process.environment = ["STICKY_NOTES_HOME": home.path]
         process.standardInput = input
         process.standardOutput = output
         try process.run()
@@ -92,7 +92,7 @@ final class HelperProcessTests {
         let server = try start(["mcp", agent])
         let reply = try addItem(server)
         try stop(server)
-        let id = String(try #require(reply.firstMatch(of: /todo-note-item:([0-9a-f-]{36})/)).1)
+        let id = String(try #require(reply.firstMatch(of: /sticky-notes-item:([0-9a-f-]{36})/)).1)
 
         let added = try recorded("\(agent)/item-added")
         let session = String(try #require(added.firstMatch(of: /"session_id":"([^"]+)"/)).1)
@@ -113,7 +113,7 @@ final class HelperProcessTests {
         try Data((0..<4_096).map { _ in UInt8.random(in: 0...255) }).write(to: database)
 
         let server = try start(["mcp", "claude"])
-        #expect(try ask(server, "initialize").contains("todo-note"))
+        #expect(try ask(server, "initialize").contains("sticky-notes"))
         #expect(try ask(server, "tools/list").contains("add_item"))
         let failed = try addItem(server)
         #expect(failed.contains(#""isError":true"#))
@@ -194,7 +194,7 @@ final class HelperProcessTests {
         let output = Pipe()
         process.executableURL = Self.helper
         process.arguments = ["hook", "codex"]
-        process.environment = ["TODO_NOTE_HOME": home.path]
+        process.environment = ["STICKY_NOTES_HOME": home.path]
         let descriptor = open(home.path, O_RDONLY)
         #expect(descriptor >= 0)
         process.standardInput = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)

@@ -34,7 +34,15 @@ final class NoteModel {
         case failure(String)
     }
 
-    private(set) var items: [Item] = []
+    private(set) var items: [Item] = [] {
+        didSet {
+            let kept = Set(items.map(\.id))
+            isGrowing = items.count > oldValue.count
+            if oldValue.contains(where: { !kept.contains($0.id) }) { onDeparture() }
+        }
+    }
+    /// Whether the last change made room for something, or closed a gap.
+    @ObservationIgnored private(set) var isGrowing = false
     /// Crossed-off items that can still be undone. Nothing is saved until the time has passed.
     private(set) var approvals: [String: Approval] = [:]
     private var leaving: [String: Leaving] = [:]
@@ -54,6 +62,8 @@ final class NoteModel {
     @ObservationIgnored var onApproved: (Item) -> Bool = { _ in false }
     /// Called when something new is waiting, but not for what was there when the app started.
     @ObservationIgnored var onArrival: () -> Void = {}
+    /// Called when an item has left the note, for whatever reason.
+    @ObservationIgnored var onDeparture: () -> Void = {}
     @ObservationIgnored var onStar: () -> Void = {}
     /// Every item that has been on the note since the app started. Nil before the note has been read.
     @ObservationIgnored private var seen: Set<String>?

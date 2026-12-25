@@ -1,6 +1,6 @@
 import Foundation
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 let claudeChat = Chat(agent: .claude, id: "11111111-1111-4111-8111-111111111111", folder: "/private/tmp")!
 let codexChat = Chat(agent: .codex, id: "22222222-2222-4222-8222-222222222222", folder: "/private/tmp")!
@@ -19,13 +19,13 @@ final class FakeDesktop: Desktop {
 /// A note app in a temporary folder, with a clock the test controls and stand-ins for the agents' commands.
 @MainActor
 final class App {
-    let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+    let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
     let desktop = FakeDesktop()
     let settings: Settings
     var time = Date(timeIntervalSince1970: 1_800_000_000)
     private(set) var model: NoteModel!
     private(set) var store: Store!
-    private let defaultsName = "todo-note-tests-\(UUID().uuidString)"
+    private let defaultsName = "sticky-notes-tests-\(UUID().uuidString)"
 
     init() throws {
         settings = Settings(defaults: UserDefaults(suiteName: defaultsName)!)

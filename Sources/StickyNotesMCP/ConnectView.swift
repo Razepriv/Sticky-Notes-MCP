@@ -77,7 +77,7 @@ final class Connection: Identifiable {
                 try await connector.connect()
                 message = agent == .claude
                     ? "Connected. New chats will use the note."
-                    : "Connected. Codex runs new hooks only after you allow them: type /hooks in Codex and trust Todo Note's."
+                    : "Connected. Codex runs new hooks only after you allow them: type /hooks in Codex and trust Sticky Notes MCP's."
             case .disconnect:
                 try await connector.disconnect()
                 message = "Disconnected."
@@ -164,7 +164,7 @@ final class ConnectWindow {
     private var window: NSWindow?
     private(set) var offerWindow: NSWindow?
 
-    init(settings: Settings, helper: String = Bundle.main.bundleURL.appending(path: "Contents/Helpers/todo-note").path,
+    init(settings: Settings, helper: String = Bundle.main.bundleURL.appending(path: "Contents/Helpers/sticky-notes").path,
          home: URL = .homeDirectory) {
         self.settings = settings
         connections = [Agent.claude, .codex].map { Connection(agent: $0, settings: settings, helper: helper, home: home) }
@@ -188,7 +188,7 @@ final class ConnectWindow {
         let offer = Offer(connections)
         // Nothing to say if every agent on this Mac is already connected.
         if offer.connections.isEmpty, connections.contains(where: \.isInstalled) { return }
-        let window = makeWindow("Todo Note", OfferView(offer: offer) { [weak self] in self?.offerWindow?.close() })
+        let window = makeWindow("Sticky Notes MCP", OfferView(offer: offer) { [weak self] in self?.offerWindow?.close() })
         offerWindow = window
         bringUp(window)
     }

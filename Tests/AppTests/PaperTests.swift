@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Testing
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 /// How the paper moves. Lengths are in points, and y points down.
 @MainActor
@@ -65,6 +65,57 @@ struct PaperTests {
         returned.pull(CGSize(width: -220, height: -260))
         returned.letGo(CGSize(width: -220, height: -260), velocity: CGSize(width: 2_000, height: 2_000))
         #expect(returned.end == .fellBack)
+    }
+
+    @Test func aSheetThatFallsBackSpringsUpOnce() {
+        var peel = Peel(size: size, rest: rest)
+        peel.pull(CGSize(width: -90, height: -60))
+        peel.letGo(CGSize(width: -90, height: -60), velocity: .zero)
+        #expect(peel.end == .fellBack)
+        var lowest = peel.x.value
+        for _ in 0..<240 where !peel.isOver { peel.step(1.0 / 60); lowest = min(lowest, peel.x.value) }
+        #expect(lowest < 34 && lowest > 0)
+        #expect(peel.isOver)
+    }
+
+    @Test func aFastSheetBendsWider() {
+        func widest(_ speed: Double) -> Double {
+            var peel = Peel(size: size, rest: rest), widest = 0.0
+            peel.pull(CGSize(width: -40, height: -30))
+            peel.letGo(CGSize(width: -40, height: -30), velocity: CGSize(width: -speed, height: -speed))
+            for _ in 0..<240 where !peel.isOver { peel.step(1.0 / 60); widest = max(widest, peel.bend.value) }
+            return widest
+        }
+        #expect(widest(2_500) > widest(500))
+    }
+
+    /// Whatever happens to the note, and however often, it stays inside its window.
+    @Test(arguments: [60.0, 150, 300, 640]) func theNoteNeverSwingsOutOfItsWindow(length: Double) {
+        var note = Pendulum()
+        note.length = length
+        let nudges: [Pendulum.Nudge] = [.landed, .landed, .turned, .lightened, .turned, .landed]
+        var most = 0.0
+        for frame in 0..<900 {
+            if frame < 600, frame.isMultiple(of: 7) { note.knock(nudges[frame / 7 % nudges.count]) }
+            note.step(1.0 / 60)
+            most = max(most, abs(note.angle.value))
+        }
+        #expect(most > note.widest * 0.25)
+        #expect(most <= note.widest * 1.02)
+        #expect(note.angle.isAtRest)
+    }
+
+    @Test func aLongerNoteSwingsSlowerAndLess() {
+        func swing(_ length: Double) -> (widest: Double, time: Int) {
+            var note = Pendulum(), widest = 0.0, frame = 0
+            note.length = length
+            note.knock(.landed)
+            repeat { note.step(1.0 / 60); widest = max(widest, note.angle.value); frame += 1 } while note.angle.value > 0
+            return (widest, frame)
+        }
+        let short = swing(120), long = swing(480)
+        #expect(long.widest < short.widest)
+        #expect(long.time > short.time)
     }
 
     @Test func aSheetThatWasLetGoCannotBePulled() {

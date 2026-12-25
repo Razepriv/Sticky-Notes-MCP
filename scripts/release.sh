@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds TodoNote.app for other people's Macs: signed with a Developer ID, checked by Apple, and zipped.
+# Builds StickyNotesMCP.app for other people's Macs: signed with a Developer ID, checked by Apple, and zipped.
 #   scripts/release.sh --identity "Developer ID Application: Name (TEAMID)" --profile <notarytool profile>
 # docs/DISTRIBUTION.md says how to get both. The password stays in the keychain, and nothing is published.
 set -euo pipefail
@@ -45,16 +45,16 @@ docs/DISTRIBUTION.md says how to make one."
 fi
 
 scripts/build-app.sh
-app=.build/TodoNote.app
+app=.build/StickyNotesMCP.app
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 id=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
-zip=TodoNote-$version.zip
+zip=StickyNotesMCP-$version.zip
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 rm -f ".build/$zip" ".build/$zip.sha256"
 
 # The helper first, because the signature of the app covers it. Neither needs an entitlement: see docs/DISTRIBUTION.md.
-codesign --force --options runtime --timestamp --identifier "$id.helper" --sign "$fingerprint" "$app/Contents/Helpers/todo-note"
+codesign --force --options runtime --timestamp --identifier "$id.helper" --sign "$fingerprint" "$app/Contents/Helpers/sticky-notes"
 codesign --force --options runtime --timestamp --sign "$fingerprint" "$app"
 codesign --verify --deep --strict "$app"
 

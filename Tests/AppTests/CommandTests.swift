@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 struct CommandTests {
     private func shell(_ script: String) -> Command {
@@ -49,7 +49,7 @@ struct CommandTests {
     }
 
     @Test func stopsChildrenThatIgnoreTheStopWhenTheTimeLimitPasses() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "child.pid")
@@ -61,7 +61,7 @@ struct CommandTests {
     }
 
     @Test func stopsChildrenThatIgnoreTheStopWhenCancelled() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "child.pid")

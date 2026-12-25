@@ -1,4 +1,4 @@
-# Contributing to Todo Note
+# Contributing to Sticky Notes MCP
 
 Thank you for helping. Small, focused changes are the easiest to review.
 
@@ -20,7 +20,7 @@ swift test
 To try the app without touching your own note:
 
 ```bash
-TODO_NOTE_HOME="$(mktemp -d)" swift run TodoNote
+STICKY_NOTES_HOME="$(mktemp -d)" swift run StickyNotesMCP
 ```
 
 ## Rules for the code

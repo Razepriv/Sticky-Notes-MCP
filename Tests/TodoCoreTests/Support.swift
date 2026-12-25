@@ -6,7 +6,7 @@ let chatB = Chat(agent: .claude, id: "22222222-2222-4222-8222-222222222222", fol
 
 /// A store in a temporary folder with a clock the test controls.
 final class Note {
-    let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+    let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
     var time = Date(timeIntervalSince1970: 1_800_000_000)
     private(set) var store: Store!
 

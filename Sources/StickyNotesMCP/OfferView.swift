@@ -40,7 +40,7 @@ struct OfferView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Connect your agents").font(.title2.bold())
             if offer.connections.isEmpty {
-                paragraph("Todo Note shows what Claude Code and Codex need from you, but neither was found on this Mac. Once you have one, choose “Connect agents…” in the note’s right-click menu.")
+                paragraph("Sticky Notes MCP shows what Claude Code and Codex need from you, but neither was found on this Mac. Once you have one, choose “Connect agents…” in the note’s right-click menu.")
             } else {
                 paragraph("Then your note shows when they finish, ask you something or need permission.")
                 ForEach(offer.connections) { row($0) }

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 @MainActor
 struct APIServerTests {

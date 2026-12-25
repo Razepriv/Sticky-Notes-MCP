@@ -1,5 +1,7 @@
 # Todo Note Part 2: The Note Implementation Plan
 
+> Written when the app was still called Todo Note. It is now Sticky Notes MCP.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A yellow sticky note on the Mac's screen that shows what the agents are waiting for, opens their chats, approves items, and can tell an agent to go ahead.

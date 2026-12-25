@@ -35,7 +35,7 @@ final class NoteMenu: NSObject {
         if LoginItem.needsApproval { login.state = .mixed }
         menu.addItem(.separator())
         add("Settings…", #selector(openSettings), to: menu)
-        menu.addItem(withTitle: "Quit Todo Note", action: #selector(NSApplication.terminate), keyEquivalent: "")
+        menu.addItem(withTitle: "Quit Sticky Notes MCP", action: #selector(NSApplication.terminate), keyEquivalent: "")
         lastMenu = menu
         return menu
     }

@@ -12,4 +12,4 @@ body:
     attributes: {label: macOS version}
     validations: {required: true}
   - type: textarea
-    attributes: {label: Log, description: "Lines from ~/Library/Logs/TodoNote/helper.log, if there are any.", render: text}
+    attributes: {label: Log, description: "Lines from ~/Library/Logs/StickyNotesMCP/helper.log, if there are any.", render: text}

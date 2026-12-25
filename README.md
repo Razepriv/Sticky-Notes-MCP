@@ -1,16 +1,26 @@
-# Todo Note: a sticky note for macOS that shows what Claude Code and Codex are waiting on
+# Sticky Notes MCP: a sticky note for macOS that shows what Claude Code and Codex are waiting on
 
 [![Tests](https://github.com/Razepriv/Sticky-Notes-MCP/actions/workflows/tests.yml/badge.svg)](https://github.com/Razepriv/Sticky-Notes-MCP/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform: macOS 26 or later](https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey.svg)
 
-**Todo Note is a free, open-source sticky note for the Mac that collects everything your AI coding agents need from you.** When Claude Code or Codex finishes work, asks a question or needs permission, it appears on the note. Click an item to go to the chat it came from. A small plush creature naps on its top edge. Tick an item off, and it gets up, crosses it out, tears the line off, throws it away and lies down again.
-
-It connects through an [MCP](https://modelcontextprotocol.io) server and hooks, keeps everything on your Mac, and has an optional local REST API for your own scripts.
+**Your AI agents work fast, until they need you. Sticky Notes MCP makes sure you notice.**
 
 <p align="center">
-  <img src="docs/images/napping.png" width="300" alt="Todo Note on yellow ruled paper: a plush cat lies on the top edge of the note">
-  <img src="docs/images/note.png" width="300" alt="Todo Note on white ruled paper with a blue pin, a white bunny on its edge, and one item crossed out">
+  <img src="docs/images/clearing.gif" width="720" alt="An item from Claude lands on the note. It is ticked off, and a plush cat with glasses gets up, crosses it out, tears it off and throws it away.">
+</p>
+
+Picture Maya, who builds websites for three clients. Claude Code is writing a proposal, Codex is fixing a login, and Maya is on the phone. Forty minutes later it turns out that Claude had one question, and stopped after two minutes to ask it.
+
+With Sticky Notes MCP, the question is on a sticky note on the screen: **Send the proposal? For Dana. Website.** One tick says yes and, if Maya has turned that on, tells Claude to go ahead. The cat gets up, crosses it out, tears it off and throws it away. Maya never had to go looking.
+
+**Sticky Notes MCP is a free, open-source sticky note app for macOS that shows everything Claude Code and Codex are waiting on you for:** questions, permission requests, finished work to review, and to-dos. The agents write it themselves, through an [MCP](https://modelcontextprotocol.io) server and hooks. Everything stays on your Mac.
+
+**[Try a note in your browser](https://razepriv.github.io/Sticky-Notes-MCP/)**, then [install the app](#install).
+
+<p align="center">
+  <img src="docs/images/napping.png" width="300" alt="Sticky Notes MCP on yellow ruled paper: a plush cat lies on the top edge of the note">
+  <img src="docs/images/note.png" width="300" alt="Sticky Notes MCP on white ruled paper with a blue pin, a white bunny on its edge, and one item crossed out">
 </p>
 
 ## Contents
@@ -23,9 +33,9 @@ It connects through an [MCP](https://modelcontextprotocol.io) server and hooks, 
 - **Says for what and for whom.** Each row names the project, the chat, and the client or person if the agent knows it.
 - **Takes you there.** A click opens the exact Codex chat, or the Claude app with the chat's name on the note.
 - **Approve with one tick.** You have five seconds to undo. If you want, approving a question also tells the agent to go ahead.
-- **Real paper.** The note hangs from a pin, swings when you drag it, rolls up, and has a corner you can peel. It is drawn with Metal, and nothing is drawn while nothing moves.
-- **A creature of your own.** A soft cat, bunny, bear, frog or dragon that naps on the note, looks up when something is new, and likes to be petted. Pick its fur color, name and outfit. Or choose nobody.
-- **Yours to change.** Paper color, plain, ruled, grid or dotted paper, pin, pen, sounds and volume.
+- **Paper that behaves like paper.** The note hangs from a pin. A new item drops onto it and makes it swing. A longer list is heavier, so it swings slower. Pull the corner to turn the page, and let go too early and it falls back. It is drawn with Metal, and nothing is drawn while nothing moves.
+- **A creature of your own.** A soft cat, bunny, bear, frog or dragon that naps on the note, looks up when something is new, and likes to be petted. Pick its fur color, its name, and glasses, a bow tie, a scarf or a party hat. Or choose nobody.
+- **As serious as you like.** Five ready-made styles, from classic yellow to slate, with handwriting or clean letters. Or choose the paper, lines, pin, pen, sounds and volume yourself.
 - **Stays where you want it.** Always on top, on the desktop, or in the menu bar.
 - **One star a day** for clearing the note. No points and no streaks.
 
@@ -41,34 +51,34 @@ cd Sticky-Notes-MCP
 ./scripts/build-app.sh --install
 ```
 
-This builds `TodoNote.app` and puts it in your Applications folder. Open it from there. The first time, it sets itself to start when you log in. You can turn that off in its settings.
+This builds `StickyNotesMCP.app` and puts it in your Applications folder. Open it from there. The first time, it sets itself to start when you log in. You can turn that off in its settings.
 
 ## Connect Claude Code or Codex
 
 The first time you open the app from Applications, it finds the agents on your Mac and offers one button that connects them. The window lists every change first, and your settings files are copied before anything changes. In Codex, review the new hooks with `/hooks` afterwards.
 
-To do it later, right-click the note, choose **Connect agents…** and press **Connect** beside Claude or Codex. **Disconnect** in the same window takes out everything Todo Note added.
+To do it later, right-click the note, choose **Connect agents…** and press **Connect** beside Claude or Codex. **Disconnect** in the same window takes out everything Sticky Notes MCP added.
 
 <details>
 <summary>What connecting changes</summary>
 
 | | Claude Code | Codex |
 |---|---|---|
-| MCP server | `claude mcp add --scope user todo-note -- <helper> mcp claude` | `codex mcp add todo-note -- <helper> mcp codex` |
+| MCP server | `claude mcp add --scope user sticky-notes -- <helper> mcp claude` | `codex mcp add sticky-notes -- <helper> mcp codex` |
 | Hooks | `~/.claude/settings.json` | `~/.codex/hooks.json` |
-| Runs its own two tools without asking | A rule for `mcp__todo-note__*` | A setting in `~/.codex/config.toml` |
+| Runs its own two tools without asking | A rule for `mcp__sticky-notes__*` | A setting in `~/.codex/config.toml` |
 
-`<helper>` is `/Applications/TodoNote.app/Contents/Helpers/todo-note`.
+`<helper>` is `/Applications/StickyNotesMCP.app/Contents/Helpers/sticky-notes`.
 </details>
 
 ## How it works
 
 ```
-Claude Code ─┬─ MCP tool call ──▶ todo-note mcp ──┐
-             └─ hook event ─────▶ todo-note hook ─┤
-                                                  ├─▶ SQLite ◀──▶ TodoNote.app
-Codex ───────┬─ MCP tool call ──▶ todo-note mcp ──┤                  ▲
-             └─ hook event ─────▶ todo-note hook ─┘                  │
+Claude Code ─┬─ MCP tool call ──▶ sticky-notes mcp ──┐
+             └─ hook event ─────▶ sticky-notes hook ─┤
+                                                  ├─▶ SQLite ◀──▶ StickyNotesMCP.app
+Codex ───────┬─ MCP tool call ──▶ sticky-notes mcp ──┤                  ▲
+             └─ hook event ─────▶ sticky-notes hook ─┘                  │
 Your scripts ── REST API on 127.0.0.1 ────────────────────────────────┘
 ```
 
@@ -91,7 +101,7 @@ The API is off until you turn on **Settings… → REST API → Let my scripts u
 
 ```bash
 curl -X POST http://127.0.0.1:47823/v1/items \
-  -H "Authorization: Bearer $TODO_NOTE_TOKEN" \
+  -H "Authorization: Bearer $STICKY_NOTES_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"kind": "todo", "title": "Renew the domain", "agent": "claude", "folder": "/Users/me/site", "for": "Dana at Acme"}'
 ```
@@ -108,8 +118,8 @@ Only programs on your Mac can connect, and web pages are refused. The API cannot
 
 ## Privacy and security
 
-- Todo Note has no account, no server and no tracking, and it contacts nothing on the internet. If you let it continue an agent, that agent uses its own connection.
-- Items are stored unencrypted in `~/Library/Application Support/TodoNote`, readable only by your user account.
+- Sticky Notes MCP has no account, no server and no tracking, and it contacts nothing on the internet. If you let it continue an agent, that agent uses its own connection.
+- Items are stored unencrypted in `~/Library/Application Support/StickyNotesMCP`, readable only by your user account.
 - Text from agents is shown as plain text and never run.
 - It never skips an agent's permission checks.
 
@@ -117,13 +127,13 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## FAQ
 
-### What is Todo Note?
+### What is Sticky Notes MCP?
 
-Todo Note is a sticky note app for macOS that shows what Claude Code and Codex are waiting on you for. Agents add items through MCP and hooks, and you answer, review or approve them.
+Sticky Notes MCP is a sticky note app for macOS that shows what Claude Code and Codex are waiting on you for. Agents add items through MCP and hooks, and you answer, review or approve them.
 
 ### How do I know when Claude Code is waiting for my input?
 
-Connect Claude Code to Todo Note. Its questions, permission requests and finished work then appear on a note that stays on top of your other windows, with a sound if you want one.
+Connect Claude Code to Sticky Notes MCP. Its questions, permission requests and finished work then appear on a note that stays on top of your other windows, with a sound if you want one.
 
 ### Does it work with Codex?
 
@@ -162,10 +172,10 @@ It is one Swift package without third-party code.
 | Part | What it is |
 |---|---|
 | `Sources/TodoCore` | Items, the database, all rules, and the REST API without its network part |
-| `Sources/todo-note` | The helper: MCP server and hooks |
-| `Sources/TodoNote` | The app |
+| `Sources/sticky-notes` | The helper: MCP server and hooks |
+| `Sources/StickyNotesMCP` | The app |
 
-Set `TODO_NOTE_HOME` to a folder to try the app with a separate note. The design is described in [docs/superpowers/specs](docs/superpowers/specs/2026-12-23-todo-note-design.md).
+Set `STICKY_NOTES_HOME` to a folder to try the app with a separate note. The design is described in [docs/superpowers/specs](docs/superpowers/specs/2026-12-23-todo-note-design.md).
 
 ## Contributing
 
@@ -175,4 +185,4 @@ Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIB
 
 [MIT](LICENSE) © 2026 Razeen Shaheed
 
-Todo Note is an independent project. It is not made or endorsed by Anthropic, OpenAI or Apple. Claude, Codex, macOS and other names belong to their owners.
+Sticky Notes MCP is an independent project. It is not made or endorsed by Anthropic, OpenAI or Apple. Claude, Codex, macOS and other names belong to their owners.

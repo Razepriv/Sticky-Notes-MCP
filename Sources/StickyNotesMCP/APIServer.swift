@@ -11,7 +11,7 @@ final class APIServer: Sendable {
 
     private let api: @Sendable (HTTPRequest) -> HTTPResponse
     private let listener: NWListener
-    private let queue = DispatchQueue(label: "io.github.razepriv.todo-note.api")
+    private let queue = DispatchQueue(label: "io.github.razepriv.sticky-notes.api")
     private let open = Mutex(0)
 
     /// Port 0 takes any free one.

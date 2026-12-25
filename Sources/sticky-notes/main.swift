@@ -2,16 +2,16 @@ import Foundation
 import Synchronization
 import TodoCore
 
-// TODO_NOTE_HOME moves the data and log into one folder, so tests never touch the real note.
-let home = ProcessInfo.processInfo.environment["TODO_NOTE_HOME"].map { URL(filePath: $0) }
+// STICKY_NOTES_HOME moves the data and log into one folder, so tests never touch the real note.
+let home = ProcessInfo.processInfo.environment["STICKY_NOTES_HOME"].map { URL(filePath: $0) }
 let library = URL.libraryDirectory
-let dataFolder = home ?? library.appending(path: "Application Support/TodoNote")
-let log = Log(file: (home ?? library.appending(path: "Logs/TodoNote")).appending(path: "helper.log"))
+let dataFolder = home ?? library.appending(path: "Application Support/StickyNotesMCP")
+let log = Log(file: (home ?? library.appending(path: "Logs/StickyNotesMCP")).appending(path: "helper.log"))
 
 let arguments = CommandLine.arguments.dropFirst()
 guard arguments.count == 2, let mode = arguments.first, let agent = arguments.last.flatMap(Agent.init),
       ["mcp", "hook"].contains(mode) else {
-    FileHandle.standardError.write(Data("usage: todo-note mcp|hook claude|codex\n".utf8))
+    FileHandle.standardError.write(Data("usage: sticky-notes mcp|hook claude|codex\n".utf8))
     exit(64)
 }
 

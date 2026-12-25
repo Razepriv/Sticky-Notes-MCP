@@ -148,12 +148,18 @@ struct Toss {
 struct Peel {
     enum End { case turned, fellBack }
 
+    private static let narrowest = 24.0
+    private static let widest = 58.0
+
     private(set) var x: Spring
     private(set) var y: Spring
+    /// The radius of the bend. Air gets under a sheet that goes fast, and makes it wider.
+    private(set) var bend = Spring(Peel.narrowest, response: 0.3)
     private let rest: CGSize
     private let size: CGSize
     private(set) var isHeld = true
     private(set) var end: End?
+    private var last: Double?
 
     init(size: CGSize, rest: CGSize) {
         self.size = size
@@ -166,7 +172,7 @@ struct Peel {
     var progress: Double { min(1, (x.value * size.width + y.value * size.height) / (2 * (size.width * size.width + size.height * size.height))) }
 
     /// It fades while it turns over, so that it does not lie across the rest of the screen.
-    var opacity: Double { end == .turned ? max(0, min(1, (0.94 - progress) / 0.42)) : 1 }
+    var opacity: Double { end == .turned ? max(0, min(1, (0.94 - progress) / 0.28)) : 1 }
 
     var isOver: Bool { end != nil && (opacity <= 0 || x.isAtRest && y.isAtRest) }
 
@@ -188,15 +194,26 @@ struct Peel {
         let goal = (landing.width * size.width + landing.height * size.height) / (size.width * size.width + size.height * size.height)
         end = isClick || goal > 0.62 ? .turned : .fellBack
         if end == .turned {
-            // Slow enough to watch it go.
-            x.response = 0.85
-            y.response = 0.85
+            // Slow enough to watch it go. A bigger sheet is heavier, and takes longer.
+            let response = 0.85 * min(1.25, max(0.9, (size.height / 260).squareRoot()))
+            x.response = response
+            y.response = response
+        } else {
+            // It drops onto the pad, and springs up once more.
+            x.damping = 0.72
+            y.damping = 0.72
         }
         x.target = end == .turned ? size.width * 2.1 : rest.width
         y.target = end == .turned ? size.height * 2.1 : rest.height
     }
 
     mutating func step(_ time: Double) {
+        // The pointer moves the corner while it is held, so its speed is measured.
+        let here = hypot(x.value, y.value)
+        let speed = isHeld ? abs(here - (last ?? here)) / max(time, 0.001) : hypot(x.velocity, y.velocity)
+        last = here
+        bend.target = min(Self.widest, Self.narrowest + speed * 0.03)
+        bend.step(time)
         guard !isHeld else { return }
         x.step(time)
         y.step(time)

@@ -10,7 +10,7 @@ struct Connector: Sendable {
     enum State { case connected, partly, notConnected }
 
     let agent: Agent
-    /// The full path of `todo-note` inside the app.
+    /// The full path of `sticky-notes` inside the app.
     let helper: String
     let searchPath: String
     var home = URL.homeDirectory
@@ -27,7 +27,7 @@ struct Connector: Sendable {
     var serverFile: URL { home.appending(path: agent == .claude ? ".claude.json" : ".codex/config.toml") }
 
     /// The heading of the note's section in Codex's file, as Codex writes it or with quotes around the name.
-    private static let codexHeadings = ["[mcp_servers.todo-note]", "[mcp_servers.\"todo-note\"]"]
+    private static let codexHeadings = ["[mcp_servers.sticky-notes]", "[mcp_servers.\"sticky-notes\"]"]
     /// The line that lets Codex run the note's tools without asking, in the note's section.
     private static let codexApproval = "default_tools_approval_mode = \"approve\""
 
@@ -55,7 +55,7 @@ struct Connector: Sendable {
             guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else {
                 throw Problem(description: "\(shown(serverFile)) is not a JSON object.")
             }
-            return (object["mcpServers"] as? [String: Any])?["todo-note"] != nil
+            return (object["mcpServers"] as? [String: Any])?["sticky-notes"] != nil
         }
         return Self.codexSection(in: text) != nil
     }
@@ -72,10 +72,10 @@ struct Connector: Sendable {
 
     private var addArguments: [String] {
         (agent == .claude ? ["mcp", "add", "--scope", "user"] : ["mcp", "add"])
-            + ["todo-note", "--", helper, "mcp", agent.rawValue]
+            + ["sticky-notes", "--", helper, "mcp", agent.rawValue]
     }
     private var removeArguments: [String] {
-        (agent == .claude ? ["mcp", "remove", "--scope", "user"] : ["mcp", "remove"]) + ["todo-note"]
+        (agent == .claude ? ["mcp", "remove", "--scope", "user"] : ["mcp", "remove"]) + ["sticky-notes"]
     }
 
     // MARK: What the user is asked to confirm
@@ -86,7 +86,7 @@ struct Connector: Sendable {
         if (try? hasServer()) == true { lines.append(commandLine(removeArguments)) }
         lines.append(commandLine(addArguments))
         lines.append(settings.rule.map { "In \(shown(hooksFile)), allow \($0) without asking." }
-            ?? "In \(shown(serverFile)), let Todo Note's own two tools run without asking.")
+            ?? "In \(shown(serverFile)), let Sticky Notes MCP's own two tools run without asking.")
         lines.append("In \(shown(hooksFile)), run \(settings.command(helper)) on these events: \(settings.events.joined(separator: ", ")).")
         return lines
     }
@@ -95,7 +95,7 @@ struct Connector: Sendable {
     var disconnectingChanges: [String] {
         var lines = copyLines
         if (try? hasServer()) == true { lines.append(commandLine(removeArguments)) }
-        lines.append("In \(shown(hooksFile)), take out Todo Note's own entries. Everything else stays.")
+        lines.append("In \(shown(hooksFile)), take out Sticky Notes MCP's own entries. Everything else stays.")
         return lines
     }
 
@@ -119,7 +119,7 @@ struct Connector: Sendable {
     /// stops everything before anything is copied.
     func connect() async throws {
         guard FileManager.default.isExecutableFile(atPath: helper) else {
-            throw Problem(description: "Todo Note's helper is missing. Build the app again.")
+            throw Problem(description: "Sticky Notes MCP's helper is missing. Build the app again.")
         }
         let server = try serverPresentBeforeChange()
         try readable(hooksFile) { try settings.adding(helper: helper, to: $0) }
@@ -155,7 +155,7 @@ struct Connector: Sendable {
             throw stopped(error, copies: copies)
         }
         if let serverFailure {
-            throw Problem(description: "Todo Note is still in \(shown(serverFile)). Reason: \(detail(serverFailure)) "
+            throw Problem(description: "Sticky Notes MCP is still in \(shown(serverFile)). Reason: \(detail(serverFailure)) "
                 + "Its hooks are taken out. \(copiesText(copies))")
         }
     }
@@ -203,7 +203,7 @@ struct Connector: Sendable {
     private func allowToolsInCodex() throws {
         let text = try read(serverFile)
         guard let section = Self.codexSection(in: text) else {
-            throw Problem(description: "Todo Note is missing from \(shown(serverFile)).")
+            throw Problem(description: "Sticky Notes MCP is missing from \(shown(serverFile)).")
         }
         guard !Self.codexApproved(in: text) else { return }
         var lines = text.components(separatedBy: "\n")

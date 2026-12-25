@@ -25,7 +25,7 @@ public struct API {
             return request.method == "GET" ? .json(200, ["status": "ok", "version": Self.version]) : .notAllowed("GET")
         }
         guard isAllowed(request) else {
-            var response = HTTPResponse.problem(401, "Send the token from Todo Note's settings as \"Authorization: Bearer <token>\".")
+            var response = HTTPResponse.problem(401, "Send the token from Sticky Notes MCP's settings as \"Authorization: Bearer <token>\".")
             response.headers["WWW-Authenticate"] = "Bearer"
             return response
         }

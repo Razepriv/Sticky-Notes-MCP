@@ -86,7 +86,7 @@ struct NotePage: View {
         .frame(height: 40, alignment: .bottom)
         .overlay { if !isAttached, !isPicture { DragHandle { model.settings.isRolledUp.toggle() } } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Todo Note, \(model.waitingCount) waiting")
+        .accessibilityLabel("Sticky Notes MCP, \(model.waitingCount) waiting")
         .accessibilityActions {
             if !isAttached {
                 Button(model.settings.isRolledUp ? "Unroll" : "Roll up") { model.settings.isRolledUp.toggle() }
@@ -159,16 +159,44 @@ struct NotePage: View {
     }
 
     private var rows: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let ids = model.shownItems.map(\.id)
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(model.shownItems, id: \.id) { item in
                 ItemRow(model: model, item: item, isPicture: isPicture) { actions.lines(item.id, $0) }
                     .opacity(model.isTorn(item) ? 0 : 1)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { actions.place(item.id, $0) }
                     .onDisappear { actions.place(item.id, nil) }
                     // Gone at once: what is seen leaving is the torn strip above it.
-                    .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.12))))
+                    .transition(.asymmetric(insertion: .landing(isStill: reduceMotion), removal: .opacity.animation(.easeOut(duration: 0.07))))
+                    .animation(reduceMotion || isPicture ? nil : motion(of: ids.firstIndex(of: item.id) ?? 0, in: ids.count), value: ids)
             }
         }
+    }
+
+    /// Each row has its own weight, so they move one after the other and never into each other: the last row goes first
+    /// when they make room, and the first row when they close a gap.
+    private func motion(of index: Int, in count: Int) -> Animation {
+        let turn = model.isGrowing ? count - 1 - index : index
+        // What leaves is out of the way before the others move.
+        return .spring(response: 0.4, dampingFraction: 0.74).delay((model.isGrowing ? 0 : 0.07) + Double(min(turn, 6)) * 0.028)
+    }
+}
+
+/// An item comes down onto the paper. It gets bigger as it nears the eye, not lower, so it is never over another row.
+private struct Landing: ViewModifier {
+    let isAbove: Bool
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(isAbove ? 1.14 : 1).rotationEffect(.degrees(isAbove ? -2.5 : 0)).opacity(isAbove ? 0 : 1)
+    }
+}
+
+private extension AnyTransition {
+    static func landing(isStill: Bool) -> AnyTransition {
+        guard !isStill else { return .opacity }
+        // The rows below make room first.
+        return .modifier(active: Landing(isAbove: true), identity: Landing(isAbove: false))
+            .animation(.spring(response: 0.26, dampingFraction: 0.66).delay(0.22))
     }
 }
 
@@ -216,6 +244,9 @@ private struct AllClear: View {
 }
 
 struct ItemRow: View {
+    /// How long a new row is in the air, in seconds.
+    static let landing = 0.36
+
     let model: NoteModel
     let item: Item
     var isPicture = false

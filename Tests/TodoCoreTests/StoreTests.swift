@@ -118,7 +118,7 @@ struct StoreTests {
 extension StoreTests {
     @Test func severalStoresCanOpenAFreshFolderAtOnce() throws {
         for _ in 0..<50 {
-            let folder = FileManager.default.temporaryDirectory.appending(path: "todo-note-\(UUID().uuidString)")
+            let folder = FileManager.default.temporaryDirectory.appending(path: "sticky-notes-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: folder) }
             let failures = Mutex<[String]>([])
             DispatchQueue.concurrentPerform(iterations: 6) { _ in

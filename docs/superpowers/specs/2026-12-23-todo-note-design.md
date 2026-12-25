@@ -1,12 +1,12 @@
-# Todo Note: version one design
+# Sticky Notes MCP: version one design
 
 Date: 2026-12-23
 Status: approved. Part 1 (the engine) is built.
-Working name: **Todo Note** (app), `todo-note` (helper)
+Name: **Sticky Notes MCP** (app), `sticky-notes` (helper). It was called Todo Note until 2026-12-25.
 
 ## Summary
 
-Todo Note is a yellow sticky note for the Mac that shows what your coding agents are waiting on you for. Claude Code and Codex add items to it automatically. You click an item to open the chat it came from, check the work, and approve it.
+Sticky Notes MCP is a yellow sticky note for the Mac that shows what your coding agents are waiting on you for. Claude Code and Codex add items to it automatically. You click an item to open the chat it came from, check the work, and approve it.
 
 It is for one person on one Mac. It has no accounts, no server, and no installer.
 
@@ -36,20 +36,20 @@ There are three units in one Swift package, with no third-party code.
 | Unit | What it does | Depends on |
 |---|---|---|
 | `TodoCore` (library) | Item model, database, and every rule about adding, merging, clearing, and ordering items | SQLite (built into macOS) |
-| `todo-note` (command-line helper) | Receives items from agents, in two modes: `mcp` and `hook` | `TodoCore` |
-| `TodoNote.app` (the note) | Draws the note, opens chats, approves, continues agents, connects agents | `TodoCore` |
+| `sticky-notes` (command-line helper) | Receives items from agents, in two modes: `mcp` and `hook` | `TodoCore` |
+| `StickyNotesMCP.app` (the note) | Draws the note, opens chats, approves, continues agents, connects agents | `TodoCore` |
 
 ```
-Claude Code ─┬─ MCP tool call ──▶ todo-note mcp ──┐
-             └─ hook event ─────▶ todo-note hook ─┤
-                                                  ├─▶ SQLite ◀──▶ TodoNote.app
-Codex ───────┬─ MCP tool call ──▶ todo-note mcp ──┤
-             └─ hook event ─────▶ todo-note hook ─┘
+Claude Code ─┬─ MCP tool call ──▶ sticky-notes mcp ──┐
+             └─ hook event ─────▶ sticky-notes hook ─┤
+                                                  ├─▶ SQLite ◀──▶ StickyNotesMCP.app
+Codex ───────┬─ MCP tool call ──▶ sticky-notes mcp ──┤
+             └─ hook event ─────▶ sticky-notes hook ─┘
 ```
 
 The helper and the app never talk to each other directly. They share the database, so items are saved even when the note is closed.
 
-The helper ships inside the app at `TodoNote.app/Contents/Helpers/todo-note`. The app is built on this Mac, copied to `/Applications`, and targets macOS 26 or later.
+The helper ships inside the app at `StickyNotesMCP.app/Contents/Helpers/sticky-notes`. The app is built on this Mac, copied to `/Applications`, and targets macOS 26 or later.
 
 ### Approaches considered
 
@@ -58,7 +58,7 @@ The helper ships inside the app at `TodoNote.app/Contents/Helpers/todo-note`. Th
 
 ## Data
 
-Database: `~/Library/Application Support/TodoNote/items.sqlite`, in WAL mode so several helpers can write at once. The app reads the note once a second. That is a handful of rows, and it also makes a Codex request appear on time, which changes nothing in the database.
+Database: `~/Library/Application Support/StickyNotesMCP/items.sqlite`, in WAL mode so several helpers can write at once. The app reads the note once a second. That is a handful of rows, and it also makes a Codex request appear on time, which changes nothing in the database.
 
 ### Items
 
@@ -111,7 +111,7 @@ The server's instructions tell agents to add an item when they finish work that 
 
 ### Hooks
 
-Both [Claude Code](https://code.claude.com/docs/en/hooks.md) and [Codex](https://learn.chatgpt.com/docs/hooks) support these events. Each runs `todo-note hook <agent>` with the event as JSON on standard input.
+Both [Claude Code](https://code.claude.com/docs/en/hooks.md) and [Codex](https://learn.chatgpt.com/docs/hooks) support these events. Each runs `sticky-notes hook <agent>` with the event as JSON on standard input.
 
 | Event | What the helper does |
 |---|---|
@@ -133,7 +133,7 @@ To-dos are never cleared by hooks. Only you close them.
 
 While a chat's item is `continuing`, its hooks do only two things: attach new items, and clear the chat's open `question` or `review` when you send a prompt there yourself. The app started that run and records its result itself.
 
-Hooks must never get in an agent's way. The helper always exits with success, prints nothing, stops after 2 seconds, and writes problems to `~/Library/Logs/TodoNote/helper.log`. The log holds event names and errors, not message text.
+Hooks must never get in an agent's way. The helper always exits with success, prints nothing, stops after 2 seconds, and writes problems to `~/Library/Logs/StickyNotesMCP/helper.log`. The log holds event names and errors, not message text.
 
 ### Matching an item to its chat
 
@@ -262,11 +262,11 @@ The first time the app opens from the Applications folder, it offers one button 
 3. It copies each file it will edit to `<file>.bak-<timestamp>`.
 4. It adds the MCP server with the agent's own command: `claude mcp add --scope user` or `codex mcp add`. An earlier entry is removed first, because Claude refuses to add a name twice.
 5. It adds its hooks to `~/.claude/settings.json` or `~/.codex/hooks.json`, leaving everything else in place.
-6. It lets the agent use Todo Note's own two tools without asking each time. Otherwise every new item would trigger a permission pop-up. No other permission changes.
+6. It lets the agent use Sticky Notes MCP's own two tools without asking each time. Otherwise every new item would trigger a permission pop-up. No other permission changes.
 
 The hooks to add are every event in the [Hooks](#hooks) table. Codex stops an `Interrupt` hook after 1 second unless it is given more, so that one gets a timeout of 3 seconds.
 
-If a settings file cannot be read as valid JSON, the app changes nothing and says so. Disconnect removes only Todo Note's own entries. If a step fails after the first change, the window says what failed, shows "Partly connected", and names the copies. Connect then finishes the job, and Disconnect takes everything out. Disconnect always takes the hooks out, even if the agent's command is gone. Codex asks you to review new hooks with `/hooks`, so the app reminds you to do that.
+If a settings file cannot be read as valid JSON, the app changes nothing and says so. Disconnect removes only Sticky Notes MCP's own entries. If a step fails after the first change, the window says what failed, shows "Partly connected", and names the copies. Connect then finishes the job, and Disconnect takes everything out. Disconnect always takes the hooks out, even if the agent's command is gone. Codex asks you to review new hooks with `/hooks`, so the app reminds you to do that.
 
 ## Privacy and safety
 

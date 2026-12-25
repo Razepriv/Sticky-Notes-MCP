@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 @MainActor
 struct NoteModelTests {
@@ -26,6 +26,23 @@ struct NoteModelTests {
         app.wait(1)
         #expect(app.model.items.isEmpty)
         #expect(try app.state(item) == .approved)
+    }
+
+    /// The note swings when something lands on it or leaves it.
+    @Test func tellsWhenItemsComeAndGo() throws {
+        let app = try App()
+        var felt: [String] = []
+        app.model.onArrival = { felt.append("came") }
+        app.model.onDeparture = { felt.append("went") }
+        let approved = try app.add(.review, "Check it")
+        #expect(app.model.isGrowing)
+        _ = try app.add(.todo, "Renew the domain", chat: codexChat)
+        app.model.approve(approved)
+        app.wait(5)
+        #expect(felt == ["came", "came", "went"])
+        #expect(!app.model.isGrowing)
+        app.model.refresh()
+        #expect(felt.count == 3)
     }
 
     @Test func undoKeepsTheItem() throws {

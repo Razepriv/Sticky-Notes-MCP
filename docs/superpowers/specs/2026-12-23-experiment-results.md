@@ -1,5 +1,7 @@
 # Experiment results
 
+> Written when the app was still called Todo Note. It is now Sticky Notes MCP.
+
 Checked on 2026-12-23 with Claude Code 2.1.356, Codex 0.157.1, and macOS 27.0.1. The questions come from "Test before building" in the [design](2026-12-23-todo-note-design.md).
 
 Codex's account was at its usage limit until 2026-12-27, so a small local program stood in for its model. Codex itself, its hooks, and its MCP connection were real.

@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import TodoCore
-@testable import TodoNote
+@testable import StickyNotesMCP
 
 /// What the creature does, without a window.
 @MainActor
@@ -316,7 +316,7 @@ struct LookTests {
     }
 
     @Test func theLookIsRemembered() throws {
-        let name = "todo-note-tests-\(UUID().uuidString)"
+        let name = "sticky-notes-tests-\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let defaults = try #require(UserDefaults(suiteName: name))
         let settings = Settings(defaults: defaults)
@@ -373,10 +373,10 @@ struct LookTests {
     }
 
     @Test func itStartsAtLoginOnceAndOnlyFromTheApplicationsFolder() {
-        let installed = URL(filePath: "/Applications/TodoNote.app")
+        let installed = URL(filePath: "/Applications/StickyNotesMCP.app")
         #expect(LoginItem.isFirstStart(app: installed, isTrial: false, hasBeenSet: false))
         #expect(!LoginItem.isFirstStart(app: installed, isTrial: false, hasBeenSet: true))
         #expect(!LoginItem.isFirstStart(app: installed, isTrial: true, hasBeenSet: false))
-        #expect(!LoginItem.isFirstStart(app: URL(filePath: "/Users/me/Todo MCP/.build/TodoNote.app"), isTrial: false, hasBeenSet: false))
+        #expect(!LoginItem.isFirstStart(app: URL(filePath: "/Users/me/Todo MCP/.build/StickyNotesMCP.app"), isTrial: false, hasBeenSet: false))
     }
 }

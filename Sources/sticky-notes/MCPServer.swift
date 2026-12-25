@@ -9,7 +9,7 @@ struct MCPServer {
     let log: Log
 
     static let instructions = """
-        Todo Note is the user's sticky note. Call add_item when you finish work the user should check \
+        Sticky Notes MCP is the user's sticky note. Call add_item when you finish work the user should check \
         (kind "review"), when you are blocked on an answer from the user (kind "question"), or when you find a \
         follow-up task for the user (kind "todo"). Do not add items for quick replies or routine steps. Use a \
         short, specific title. Always pass your working folder, and say in "for" who or what it is for if you know. Questions and reviews clear when the user \
@@ -27,7 +27,7 @@ struct MCPServer {
             return encode(["id": id, "result": [
                 "protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18",
                 "capabilities": ["tools": [String: Any]()],
-                "serverInfo": ["name": "todo-note", "version": "1.0.0"],
+                "serverInfo": ["name": "sticky-notes", "version": "1.0.0"],
                 "instructions": Self.instructions,
             ] as [String: Any]])
         case "ping":
