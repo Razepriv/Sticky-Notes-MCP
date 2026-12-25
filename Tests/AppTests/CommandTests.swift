@@ -26,9 +26,11 @@ struct CommandTests {
     }
 
     @Test func doesNotWaitForWhatTheProgramLeavesRunning() async throws {
-        let start = Date()
-        #expect(try await shell("sleep 5 & echo done").run(limit: 30) == "done\n")
-        #expect(Date().timeIntervalSince(start) < 4)
+        // Checks that the program left behind is still there, not how long the run took: a busy machine is slow.
+        let output = try await shell("sleep 30 & echo $!").run(limit: 60)
+        let left = try #require(pid_t(output.trimmingCharacters(in: .whitespacesAndNewlines)))
+        #expect(kill(left, 0) == 0)
+        kill(left, SIGKILL)
     }
 
     @Test func findsTheLoginShellsPathAmongOtherOutput() throws {
