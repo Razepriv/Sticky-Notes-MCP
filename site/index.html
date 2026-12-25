@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sticky Notes MCP: the sticky note for Claude Code and Codex on your Mac</title>
+<meta name="description" content="A free sticky note app for macOS that shows what Claude Code and Codex are waiting on you for. Tick an item off, and a plush cat crosses it out and throws it away.">
+<link rel="canonical" href="https://razepriv.github.io/Sticky-Notes-MCP/">
+<meta name="theme-color" content="#2B716F">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://razepriv.github.io/Sticky-Notes-MCP/">
+<meta property="og:title" content="The sticky note on your monitor is back.">
+<meta property="og:description" content="This time your AI agents write it. A free Mac app for Claude Code and Codex.">
+<meta property="og:image" content="https://razepriv.github.io/Sticky-Notes-MCP/images/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.png">
+<link rel="apple-touch-icon" href="images/icon.png">
+<link rel="preload" as="image" href="images/monitor.avif" type="image/avif">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sticky Notes MCP", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS 26 or later", "url": "https://razepriv.github.io/Sticky-Notes-MCP/", "downloadUrl": "https://github.com/Razepriv/Sticky-Notes-MCP", "license": "https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/LICENSE", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "description": "Sticky Notes MCP is a free sticky note app for macOS. It shows what the AI coding agents Claude Code and Codex are waiting on you for: questions, permission requests, finished work to check, and to-dos.", "image": "https://razepriv.github.io/Sticky-Notes-MCP/images/share.png", "author": {"@type": "Person", "name": "Razeen Shaheed"}, "featureList": ["Shows questions, permission requests, finished work and to-dos from Claude Code and Codex", "Connects through an MCP server and hooks", "Opens the chat an item came from", "Keeps everything on the Mac"]}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is Sticky Notes MCP?", "acceptedAnswer": {"@type": "Answer", "text": "Sticky Notes MCP is a free sticky note app for macOS. It shows what the AI coding agents Claude Code and Codex are waiting on you for: questions, permission requests, finished work to check, and to-dos."}}, {"@type": "Question", "name": "How do I know when Claude Code is waiting for my input?", "acceptedAnswer": {"@type": "Answer", "text": "Connect Claude Code to Sticky Notes MCP. Its questions, permission requests and finished work then appear on a note that stays on top of your other windows, with a sound if you want one."}}, {"@type": "Question", "name": "Does it work with Codex?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Codex connects the same way, and a click on an item opens the exact chat."}}, {"@type": "Question", "name": "Does it work with Cursor or other MCP clients?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet. The app connects Claude Code and Codex. Your own scripts can add items through a REST API on your Mac, which is off until you turn it on."}}, {"@type": "Question", "name": "Can I answer permission requests on the note?", "acceptedAnswer": {"@type": "Answer", "text": "No. The note shows them and takes you to the chat, where you answer them. It never skips an agent's permission checks."}}, {"@type": "Question", "name": "Does it send my data anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. There is no account, no server and no tracking. Items are kept in one file on your Mac."}}, {"@type": "Question", "name": "Is there a download, or a version in the App Store?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet. You build it from the source code with one command. A signed download is being prepared."}}]}]</script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header>
+  <a class="name" href="#main"><img src="images/icon.png" width="30" height="30" alt="">Sticky Notes MCP</a>
+  <nav aria-label="Main"><a href="#rows">What it shows</a><a href="#yours">Styles</a><a href="#install">Install</a><a href="https://github.com/Razepriv/Sticky-Notes-MCP">GitHub</a></nav>
+</header>
+<main id="main">
+
+<section class="hero" data-ground="14">
+  <div class="set">
+    <div class="monitor">
+      <div class="glass">
+        <h1>The sticky note on your monitor is back.</h1>
+        <p>This time your AI agents write it. When Claude Code or Codex needs you, it goes on the note.</p>
+        <div class="actions"><a class="button" href="#install">Get the app</a><a class="quiet" href="#film">Watch it work</a></div>
+        <p class="agent" id="agent-line" aria-hidden="true"><span>Claude Code</span> is waiting for you</p>
+      </div>
+    </div>
+    <div class="note" id="hero-note" data-style="classic" data-creature="cat" data-wears="none">
+          <div class="sheet is-next"></div><div class="sheet"></div><div class="pin"></div><i class="middle"></i>
+          <p class="count">2 waiting</p>
+          <ul class="items">
+            <li class="is-review">
+              <button class="box" aria-pressed="false" aria-label="Tick off: Check the login fix"></button>
+              <div class="words"><span class="title" data-part="title">Check the login fix</span><span class="place" data-part="place">Shop: Fix the login</span><span class="status" data-part="status">Codex, ready to review</span></div>
+              <i class="flag" data-part="flag"></i>
+            </li><li class="is-todo">
+              <button class="box" aria-pressed="false" aria-label="Tick off: Renew the domain"></button>
+              <div class="words"><span class="title" data-part="title">Renew the domain</span><span class="place" data-part="place">Website: Spring clean</span><span class="status" data-part="status">Claude, to do</span></div>
+              <i class="flag" data-part="flag"></i>
+            </li>
+          </ul>
+          <div class="clear"><img src="images/star.avif" width="86" height="86" alt="A gold foil star" loading="lazy"><p>All clear!</p><p class="small">You got today's star.</p><button class="again">Put them back</button></div>
+          <button class="corner" aria-label="Turn the page" title="Pull me"></button>
+          <div class="creature" title="Pet it"><img src="images/cat.avif" width="112" height="104" alt="A plush ginger cat lying on the note"><canvas aria-hidden="true"></canvas></div>
+        </div>
+    <p class="hint">Go on, tick one.</p>
+  </div>
+  <template id="late-item"><li class="is-question">
+              <button class="box" aria-pressed="false" aria-label="Tick off: Send the proposal?"></button>
+              <div class="words"><span class="title" data-part="title">Send the proposal?</span><span class="whom" data-part="whom">For Dana</span><span class="place" data-part="place">Website: Proposal</span><span class="status" data-part="status">Claude, needs your yes</span></div>
+              <i class="flag" data-part="flag"></i>
+            </li></template>
+</section>
+
+<section class="desk">
+  <h2>You already know how this works.</h2>
+  <ul class="memories">
+    <li><img class="is-paper" src="images/pin-classic.avif" width="120" height="120" alt="A red pin in yellow paper" loading="lazy">
+      <h3>The note on the monitor</h3><p>Nobody had to learn it. It was right in front of you, so you saw it. Now your agents write on it.</p></li>
+    <li><img src="images/bunny.avif" width="168" height="156" alt="A white plush bunny lying down" loading="lazy">
+      <h3>The pet on the screen</h3><p>It did very little and you liked it anyway. This one naps on the note, and gets up to clear your list.</p></li>
+    <li><i class="is-ball" role="img" aria-label="A crumpled ball of yellow paper"></i>
+      <h3>The paper ball</h3><p>Crossing it out was good. Throwing it away was better. Every finished item goes that way.</p></li>
+    <li><img src="images/star.avif" width="120" height="120" alt="A gold foil star" loading="lazy">
+      <h3>The gold star</h3><p>One for each day you clear the note. No points, no streaks, and nothing for being fast.</p></li>
+  </ul>
+</section>
+
+<section class="story" id="film">
+  <div>
+    <h2>Your agent had one question. That was 40 minutes ago.</h2>
+    <p>Agents are quick until they need you. Then they wait, in a window behind six others, and you find out when you go looking.</p>
+    <p>On the note you see it when it happens. A click takes you to the chat. A tick is your yes.</p>
+  </div>
+  <figure>
+    <video src="images/film.mp4" poster="images/film.jpg" width="860" height="500" muted loop playsinline preload="metadata" aria-label="An item appears on the note. It is ticked off, and a plush cat crosses it out, tears it off and throws it away."></video>
+    <figcaption>Filmed from the app, with made-up items. The five seconds you have to undo are cut short.</figcaption>
+  </figure>
+</section>
+
+<section class="rows" id="rows" data-ground="20">
+  <div class="rows-text">
+    <h2>Three website jobs, and you can tell them apart.</h2>
+    <p>The agent that did the work writes the line, so it says what the job was. Point at a part to find it on the note.</p>
+    <ul id="parts">
+      <li data-part="title" tabindex="0"><b>What it is about.</b> A short title for this one job, not just “website”.</li>
+      <li data-part="whom" tabindex="0"><b>Who it is for.</b> The client or person, when the agent knows.</li>
+      <li data-part="place" tabindex="0"><b>Where it happened.</b> The project folder, then the name of the chat.</li>
+      <li data-part="status" tabindex="0"><b>Who asks, and for what.</b> Claude or Codex, and whether it needs an answer or a look.</li>
+      <li data-part="flag" tabindex="0"><b>The flag.</b> Blue is a question, green is work to check, red is a permission request.</li>
+    </ul>
+  </div>
+  <div class="note" id="parts-note" data-style="ivory" data-creature="cat" data-wears="glasses">
+          <div class="sheet is-next"></div><div class="sheet"></div><div class="pin"></div><i class="middle"></i>
+          <p class="count">3 waiting</p>
+          <ul class="items">
+            <li class="is-question">
+              <button class="box" aria-pressed="false" aria-label="Tick off: Move the blog to the new address?"></button>
+              <div class="words"><span class="title" data-part="title">Move the blog to the new address?</span><span class="whom" data-part="whom">For Luis</span><span class="place" data-part="place">Blog: New address</span><span class="status" data-part="status">Claude, needs your yes</span></div>
+              <i class="flag" data-part="flag"></i>
+            </li><li class="is-review">
+              <button class="box" aria-pressed="false" aria-label="Tick off: Check the new home page"></button>
+              <div class="words"><span class="title" data-part="title">Check the new home page</span><span class="whom" data-part="whom">For Dana</span><span class="place" data-part="place">Bakery: Home page</span><span class="status" data-part="status">Codex, ready to review</span></div>
+              <i class="flag" data-part="flag"></i>
+            </li><li class="is-review">
+              <button class="box" aria-pressed="false" aria-label="Tick off: Try the checkout with a test card"></button>
+              <div class="words"><span class="title" data-part="title">Try the checkout with a test card</span><span class="whom" data-part="whom">For Dana</span><span class="place" data-part="place">Bakery: Checkout</span><span class="status" data-part="status">Claude, ready to review</span></div>
+              <i class="flag" data-part="flag"></i>
+            </li>
+          </ul>
+          <div class="clear"><img src="images/star.avif" width="86" height="86" alt="A gold foil star" loading="lazy"><p>All clear!</p><p class="small">You got today's star.</p><button class="again">Put them back</button></div>
+          <button class="corner" aria-label="Turn the page" title="Pull me"></button>
+          <div class="creature" title="Pet it"><img src="images/cat-glasses.avif" width="112" height="104" alt="A plush cat with round glasses lying on the note"><canvas aria-hidden="true"></canvas></div>
+        </div>
+</section>
+
+<section class="yours" id="yours" data-style="sage" data-ground="20">
+  <div class="note" id="shop-note" data-style="sage" data-creature="bunny" data-wears="glasses">
+          <div class="sheet is-next"></div><div class="sheet"></div><div class="pin"></div><i class="middle"></i>
+          <p class="count">2 waiting</p>
+          <ul class="items">
+            <li class="is-question">
+              <button class="box" aria-pressed="false" aria-label="Tick off: Publish the price list?"></button>
+              <div class="words"><span class="title" data-part="title">Publish the price list?</span><span class="whom" data-part="whom">For Noor</span><span class="place" data-part="place">Studio: Prices</span><span class="status" data-part="status">Claude, needs your yes</span></div>
+              <i class="flag" data-part="flag"></i>
+            </li><li class="is-todo">
+              <button class="box" aria-pressed="false" aria-label="Tick off: Pick a photo for the team page"></button>
+              <div class="words"><span class="title" data-part="title">Pick a photo for the team page</span><span class="place" data-part="place">Studio: Team page</span><span class="status" data-part="status">Codex, to do</span></div>
+              <i class="flag" data-part="flag"></i>
+            </li>
+          </ul>
+          <div class="clear"><img src="images/star.avif" width="86" height="86" alt="A gold foil star" loading="lazy"><p>All clear!</p><p class="small">You got today's star.</p><button class="again">Put them back</button></div>
+          <button class="corner" aria-label="Turn the page" title="Pull me"></button>
+          <div class="creature" title="Pet it"><img src="images/bunny-glasses.avif" width="112" height="104" alt="A plush creature lying on the note"><canvas aria-hidden="true"></canvas></div>
+        </div>
+  <form id="shop" onsubmit="return false">
+    <h2>Serious paper, silly cat. Or the other way round.</h2>
+    <fieldset><legend>Style</legend><div class="chips"><label class="chip" data-style="classic"><input type="radio" name="style" value="classic"><span>Classic</span></label><label class="chip" data-style="ivory"><input type="radio" name="style" value="ivory"><span>Ivory</span></label><label class="chip" data-style="stone"><input type="radio" name="style" value="stone"><span>Stone</span></label><label class="chip" data-style="sage"><input type="radio" name="style" value="sage" checked><span>Sage</span></label><label class="chip" data-style="slate"><input type="radio" name="style" value="slate"><span>Slate</span></label></div></fieldset>
+    <fieldset><legend>Who naps on it</legend><div class="chips"><label class="chip" data-creature="cat"><input type="radio" name="creature" value="cat"><span>Cat</span></label><label class="chip" data-creature="bunny"><input type="radio" name="creature" value="bunny" checked><span>Bunny</span></label><label class="chip" data-creature="bear"><input type="radio" name="creature" value="bear"><span>Bear</span></label><label class="chip" data-creature="frog"><input type="radio" name="creature" value="frog"><span>Frog</span></label><label class="chip" data-creature="dragon"><input type="radio" name="creature" value="dragon"><span>Dragon</span></label></div></fieldset>
+    <fieldset><legend>What it wears</legend><div class="chips"><label class="chip" data-wears="none"><input type="radio" name="wears" value="none"><span>Nothing</span></label><label class="chip" data-wears="glasses"><input type="radio" name="wears" value="glasses" checked><span>Round glasses</span></label><label class="chip" data-wears="sunglasses"><input type="radio" name="wears" value="sunglasses"><span>Sunglasses</span></label><label class="chip" data-wears="bow"><input type="radio" name="wears" value="bow"><span>Bow tie</span></label><label class="chip" data-wears="scarf"><input type="radio" name="wears" value="scarf"><span>Scarf</span></label><label class="chip" data-wears="hat"><input type="radio" name="wears" value="hat"><span>Party hat</span></label></div></fieldset>
+    <p>In the app you can also pick any other color, ruled, grid or dotted paper, sounds, a name, or nobody at all.</p>
+  </form>
+</section>
+
+<section class="facts">
+  <div>
+    <h2>One click each.</h2>
+    <dl>
+      <div><dt>Click the line</dt><dd>The exact Codex chat opens, or the Claude app with the chat's name on the note.</dd></div>
+      <div><dt>Tick the box</dt><dd>Done, with five seconds to undo. If you want, the agent is told to go ahead.</dd></div>
+      <div><dt>Click the arrow</dt><dd>The full question, the details, the link and the folder.</dd></div>
+      <div><dt>Pull the pin</dt><dd>The note stops floating on top and goes to the desktop. It can live in the menu bar too.</dd></div>
+    </dl>
+  </div>
+  <div>
+    <h2>It stays on your Mac.</h2>
+    <dl>
+      <div><dt>No account, no server, no tracking</dt><dd>Sticky Notes MCP contacts nothing on the internet. Items are in one file that only your user can read.</dd></div>
+      <div><dt>It never answers for you</dt><dd>Permission requests are shown, and you answer them in the chat. No agent's checks are skipped.</dd></div>
+      <div><dt>You see every change first</dt><dd>Connecting lists what it adds to your agents' settings. Disconnecting takes it out again.</dd></div>
+      <div><dt>Open source</dt><dd>MIT license, written in Swift, with no third-party code in the app.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <h2>Put it back on your monitor.</h2>
+  <p>It is free. There is no ready-made download yet, so you build it once. You need macOS 26 or later and Xcode with Swift 6.2 or later.</p>
+  <div class="terminal"><button data-copy="#commands">Copy</button><pre tabindex="0"><code id="commands">git clone https://github.com/Razepriv/Sticky-Notes-MCP.git
+cd Sticky-Notes-MCP
+./scripts/build-app.sh --install</code></pre></div>
+  <p>Then open Sticky Notes MCP from your Applications folder. It finds Claude Code and Codex, and one button connects them.</p>
+  <div class="actions"><a class="button" href="https://github.com/Razepriv/Sticky-Notes-MCP">See it on GitHub</a><a class="quiet" href="https://github.com/Razepriv/Sticky-Notes-MCP#connect-claude-code-or-codex">How connecting works</a></div>
+</section>
+
+<section class="faq">
+  <h2>Questions</h2>
+  <div><details><summary>What is Sticky Notes MCP?</summary><p>Sticky Notes MCP is a free sticky note app for macOS. It shows what the AI coding agents Claude Code and Codex are waiting on you for: questions, permission requests, finished work to check, and to-dos.</p></details><details><summary>How do I know when Claude Code is waiting for my input?</summary><p>Connect Claude Code to Sticky Notes MCP. Its questions, permission requests and finished work then appear on a note that stays on top of your other windows, with a sound if you want one.</p></details><details><summary>Does it work with Codex?</summary><p>Yes. Codex connects the same way, and a click on an item opens the exact chat.</p></details><details><summary>Does it work with Cursor or other MCP clients?</summary><p>Not yet. The app connects Claude Code and Codex. Your own scripts can add items through a REST API on your Mac, which is off until you turn it on.</p></details><details><summary>Can I answer permission requests on the note?</summary><p>No. The note shows them and takes you to the chat, where you answer them. It never skips an agent's permission checks.</p></details><details><summary>Does it send my data anywhere?</summary><p>No. There is no account, no server and no tracking. Items are kept in one file on your Mac.</p></details><details><summary>Is there a download, or a version in the App Store?</summary><p>Not yet. You build it from the source code with one command. A signed download is being prepared.</p></details></div>
+</section>
+</main>
+<footer>
+  <p>Made by Razeen Shaheed. <a href="https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/LICENSE">MIT license</a> · <a href="https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/SECURITY.md">Security</a> · <a href="https://github.com/Razepriv/Sticky-Notes-MCP/blob/main/CONTRIBUTING.md">Contributing</a></p>
+  <p>Sticky Notes MCP is an independent project. It is not made or endorsed by Anthropic, OpenAI or Apple. Claude, Codex, macOS and other names belong to their owners.</p>
+</footer>
+</body>
+</html>
