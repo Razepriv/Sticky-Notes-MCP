@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // TODO_NOTE_HOME gives a trial its own note and settings, as it does for the helper.
         let home = ProcessInfo.processInfo.environment["TODO_NOTE_HOME"].map { URL(filePath: $0) }
         isTrial = home != nil
-        let settings = Settings(defaults: home == nil ? .standard : UserDefaults(suiteName: "local.todo-note.trial") ?? .standard)
+        let settings = Settings(defaults: home == nil ? .standard : UserDefaults(suiteName: "io.github.razepriv.todo-note.trial") ?? .standard)
         folder = home ?? .libraryDirectory.appending(path: "Application Support/TodoNote")
         model = NoteModel(folder: folder, settings: settings)
         connectWindow = ConnectWindow(settings: settings)

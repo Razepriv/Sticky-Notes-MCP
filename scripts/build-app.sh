@@ -8,17 +8,19 @@ bin=$(swift build -c release --disable-sandbox --show-bin-path)
 app=.build/TodoNote.app
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
 cp "$bin/TodoNote" "$app/Contents/MacOS/TodoNote"
 cp "$bin/todo-note" "$app/Contents/Helpers/todo-note"
+cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>local.todo-note</string>
+  <key>CFBundleIdentifier</key><string>io.github.razepriv.todo-note</string>
   <key>CFBundleName</key><string>Todo Note</string>
   <key>CFBundleExecutable</key><string>TodoNote</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
@@ -49,7 +51,7 @@ if [[ "${1:-}" == "--install" ]]; then
   trap cleanUp EXIT
   trap 'exit 1' INT TERM HUP
 
-  if [[ -e "$installed" && "$(defaults read "$installed/Contents/Info" CFBundleIdentifier 2>/dev/null)" != local.todo-note ]]; then
+  if [[ -e "$installed" && "$(defaults read "$installed/Contents/Info" CFBundleIdentifier 2>/dev/null)" != io.github.razepriv.todo-note ]]; then
     echo "$installed is a different app, so nothing was installed." >&2
     exit 1
   fi

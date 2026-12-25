@@ -5,18 +5,50 @@ Checked on 2026-12-25.
 | Way | Possible now? | What is missing |
 |---|---|---|
 | Build from source | Yes | Nothing |
-| Download from GitHub | Soon | A Developer ID certificate and Apple's notarization |
+| Download from GitHub | Almost | Your Developer ID certificate and a saved password for Apple's notarization |
 | Mac App Store | Not in this form | A version that works inside Apple's sandbox |
 | Microsoft Store | No | A Windows version |
 
 ## Download from GitHub
 
-This fits the app best, because nothing about it has to change. macOS warns about downloaded apps that Apple has not checked. To avoid that warning:
+This fits the app best, because nothing about it has to change. macOS warns about downloaded apps that Apple has not checked, so the app has to be signed with a Developer ID and notarized.
 
-1. Join the [Apple Developer Program](https://developer.apple.com/programs/), $99 a year.
-2. Create a **Developer ID Application** certificate. The certificates for the App Store, called Apple Distribution, are not for this.
-3. Give the app an identifier of your own instead of `local.todo-note`, and an icon.
-4. Sign the app and its helper with the hardened runtime, have Apple notarize them, and attach the result to a GitHub release.
+The icon, the identifier `io.github.razepriv.todo-note` and the script that does the signing are ready. What is left needs your Apple account.
+
+### Once
+
+1. **Choose the account.** It has to be in the [Apple Developer Program](https://developer.apple.com/programs/), $99 a year. The name on it, yours or a company's, is the name in the signature that everybody can read. Keep to one account, because later versions should have the same signature.
+2. **Make a Developer ID Application certificate.** Only the Account Holder can [do this](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/), under Certificates, Identifiers & Profiles. Choose Developer ID, then Developer ID Application. Apple Development and Apple Distribution certificates do not work for this. Install the certificate on the Mac that has its private key, and check that it is listed:
+
+   ```bash
+   security find-identity -v -p codesigning
+   ```
+
+3. **Make an app-specific password** at [account.apple.com](https://account.apple.com), under Sign-In and Security. Apple describes it [here](https://support.apple.com/en-us/102654).
+4. **Save it in the keychain** under a name, here `todo-note`. The command asks for your Apple ID, the app-specific password and the Team ID, which is the code in brackets in the certificate's name:
+
+   ```bash
+   xcrun notarytool store-credentials todo-note
+   ```
+
+### For every version
+
+1. Raise `CFBundleShortVersionString` and `CFBundleVersion` in `scripts/build-app.sh`, and commit.
+2. Build, sign, notarize and zip:
+
+   ```bash
+   scripts/release.sh --identity "Developer ID Application: Name (TEAMID)" --profile todo-note
+   ```
+
+   It sends the app to Apple, waits for the answer, and makes `.build/TodoNote-<version>.zip` with its SHA-256 beside it. It stops with a message if anything is missing or refused. It does not publish anything.
+3. Try the zip on another Mac or another user account: download it with a browser, unzip it, move the app to Applications and open it.
+4. Make a GitHub release and attach the zip and the `.sha256` file.
+
+### Good to know
+
+- **Apple silicon only.** The script builds for the kind of Mac it runs on. On an Apple silicon Mac the download does not start on an Intel Mac.
+- **No entitlements.** The hardened runtime blocks some things unless the app asks for them. Tried on 2026-12-25 with an ad-hoc signature: editing the agents' settings with JavaScriptCore, compiling the Metal shaders and starting other programs all work without any. JavaScriptCore then runs without its fast compiler, which these small files do not need.
+- **The icon** is drawn by `scripts/make-icon.swift`. Run `swift scripts/make-icon.swift Resources/AppIcon.icns` after changing it.
 
 ## Mac App Store
 
