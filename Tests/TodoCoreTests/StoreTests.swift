@@ -45,10 +45,13 @@ struct StoreTests {
     @Test func aNoteFromBeforeProjectsIsKeptAndUpgraded() throws {
         let note = try Note()
         try note.store.add(Draft(kind: .todo, title: "Old", whom: "Acme"), agent: .claude, folder: "/w/site/.claude/worktrees/fix")
+        try note.store.add(.review(of: "Done!\n**The login** works."), chat: chatA)
+        try note.store.db.run("UPDATE items SET title = 'Done!' WHERE kind = 'review'")
         try note.store.db.run("ALTER TABLE items DROP COLUMN project")
         try note.store.db.run("PRAGMA user_version = 2")
-        let item = try #require(try Store(folder: note.folder, now: { note.time }).visibleItems().first)
-        #expect(item.whom == "Acme" && item.project == "site")
+        let items = try Store(folder: note.folder, now: { note.time }).visibleItems()
+        #expect(items.map(\.title) == ["The login works", "Old"])
+        #expect(items.last?.whom == "Acme" && items.last?.project == "site")
     }
 
     @Test func shortensLongTextInsteadOfRejectingIt() {

@@ -35,6 +35,7 @@ public final class Store {
             case let old where old < 3:
                 if old < 2 { try db.run("ALTER TABLE items ADD COLUMN whom TEXT") }
                 try db.run("ALTER TABLE items ADD COLUMN project TEXT")
+                try renameReviews()
                 try db.run("PRAGMA user_version = 3")
                 return
             default: return
@@ -53,6 +54,14 @@ public final class Store {
                   turn_started_at REAL, last_event_at REAL NOT NULL, PRIMARY KEY (agent, chat_id))
                 """)
             try db.run("PRAGMA user_version = 3")
+        }
+    }
+
+    /// Reviews from hooks were called after the first line of the message, whatever it looked like.
+    private func renameReviews() throws {
+        for row in try db.run("SELECT id, details FROM items WHERE source = 'hook' AND kind = 'review' AND state = 'open'") {
+            guard let id = row["id"]?.string, let message = row["details"]?.string else { continue }
+            try db.run("UPDATE items SET title = ? WHERE id = ?", [.text(Draft.review(of: message).title), .text(id)])
         }
     }
 
