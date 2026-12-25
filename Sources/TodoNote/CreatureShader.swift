@@ -21,7 +21,7 @@ struct Plush {
     float happy;      // 1 smiles with its eyes
     float pen;        // 0 has none, 1 has it out
     float kind;       // 1 cat, 2 bunny, 3 bear, 4 frog, 5 dragon
-    float outfit;     // 1 party hat, 2 bow tie, 3 scarf
+    float outfit;     // 1 party hat, 2 bow tie, 3 scarf, 4 round glasses, 5 sunglasses
     float height;     // above the paper it casts its shadow on
     float wag;
     float lie;        // 0 stands, 1 lies on the edge of the paper
@@ -128,7 +128,7 @@ static float3 eyeSize(int kind) { return kind == 4 ? float3(2.5, 2.9, 1.7) : flo
 
 struct Near {
     float d;          // to the nearest thing, fur included
-    float material;   // 1 fur or skin, 2 nose, 3 horn, 4 cloth, 5 second cloth, 6 pen, 7 pen point, 8 eye
+    float material;   // 1 fur or skin, 2 nose, 3 horn, 4 cloth, 5 second cloth, 6 pen, 7 pen point, 8 eye, 9 frame, 10 dark glass
     float skin;       // to the skin under the fur
     float fur;        // how long the fur is here
     float head;       // 1 on the head, 0 on the body
@@ -257,6 +257,28 @@ static Near plushAt(float3 q, constant Plush &c) {
         best = nearer(best, (length(max(float3(d, abs(e.z + e.y * 0.05) - 0.9), 0.0)) - 0.8) * 0.9, 4);
     }
 
+    if (outfit > 3 && isNearHead) {
+        // They sit just in front of the eyes, bend a little around the face, and have arms that go back to the ears.
+        bool isDark = outfit == 5;
+        float front = eye.z + (isDark ? 3.1 : 2.8), bend = 0.014;
+        float2 g = m.xy - eye.xy;
+        float z = m.z - front + bend * (m.x * m.x - eye.x * eye.x);
+        if (isDark) {
+            // Wide at the top, round at the bottom
+            float2 d = abs(float2(g.x, g.y + 0.3)) - float2(2.6 + 0.10 * g.y, 1.5);
+            float lens = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 3.0;
+            float glass = (length(max(float2(lens, abs(z) - 0.3), 0.0)) - 0.4 + min(max(lens, abs(z) - 0.3), 0.0)) * 0.85;
+            best = nearer(best, glass, 10);
+            best = nearer(best, (length(float2(lens - 0.2, z)) - 0.50) * 0.85, 9);
+        } else {
+            best = nearer(best, (length(float2(length(g) - 5.0, z)) - 0.55) * 0.9, 9);
+        }
+        float reach = isDark ? 5.9 : 5.1, inner = max(eye.x - reach, 0.0), outer = eye.x + reach, up = eye.y + (isDark ? 1.8 : 1.0);
+        float middle = bend * eye.x * eye.x;
+        best = nearer(best, limb(m, float3(0, up + 0.5, front + middle), float3(inner, up, front + middle - bend * inner * inner), 0.5, 0.5) * 0.95, 9);
+        best = nearer(best, limb(m, float3(outer, up, front + middle - bend * outer * outer), float3(isFrog ? 15.0 : 17.4, up + 0.8, isFrog ? 0.0 : 3.0), 0.5, 0.5) * 0.95, 9);
+    }
+
     if (c.pen > 0.02) {
         // It holds the pen near its point.
         float3 tip = float3(c.tip, 14), hand = float3(c.left, 14.5);
@@ -349,6 +371,8 @@ static float3 coat(float3 q, float3 h, float head, constant Plush &c) {
 
 static float3 otherColor(float3 q, float material, constant Plush &c) {
     int outfit = int(c.outfit + 0.5);
+    if (material > 9.5) return float3(0.085, 0.09, 0.11);
+    if (material > 8.5) return outfit == 5 ? float3(0.10, 0.10, 0.12) : float3(0.23, 0.19, 0.18);
     if (material > 6.5) return float3(0.80, 0.80, 0.83);
     if (material > 5.5) return c.inkwell.rgb;
     if (material > 4.5) return float3(0.97, 0.94, 0.86);
@@ -494,7 +518,7 @@ fragment float4 plushFragment(Corner in [[stage_in]], constant Plush &c [[buffer
             if (isCoat) {
                 base = coat(u, fromHead(u, c), near.head, c);
                 here = base * lightHere * 1.04 + rim * 0.18;
-            } else if (near.material > 7.5) {
+            } else if (near.material > 7.5 && near.material < 8.5) {
                 float3 h = fromHead(u, c), eye = eyeAt(kind);
                 float2 w = (float2(h.x - (h.x < 0 ? -eye.x : eye.x), h.y - eye.y) - c.gaze * 0.25) / eyeSize(kind).xy;
                 // A warm black button, with a window in it, a small lamp, and a soft glow from below
@@ -505,6 +529,14 @@ fragment float4 plushFragment(Corner in [[stage_in]], constant Plush &c [[buffer
                 here = otherColor(u, near.material, c) * lightHere;
                 float hard = near.material > 5.5 ? 0.6 : near.material < 2.5 ? 0.45 : near.material < 3.5 ? 0.05 : 0.0;
                 here += hard * pow(max(dot(reflect(float3(0, 0, -1), n), light), 0.0), 26.0);
+                if (near.material > 9.5) {
+                    // The sky in the upper half, and a slanted streak of light
+                    float3 h = fromHead(u, c);
+                    float2 w = float2(abs(h.x), h.y) - eyeAt(kind).xy;
+                    float slant = (h.x < 0 ? -w.x : w.x) + 0.6 * w.y;
+                    here += float3(0.20, 0.23, 0.29) * smoothstep(-2.5, 4.5, w.y);
+                    here += 0.34 * smoothstep(0.75, 0.35, abs(slant + 1.4)) + 0.22 * smoothstep(0.40, 0.10, abs(slant - 0.4));
+                }
             }
             color += left * here;
             left = 0;

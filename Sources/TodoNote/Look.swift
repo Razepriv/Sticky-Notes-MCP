@@ -64,6 +64,12 @@ enum Ruling: String, CaseIterable, Codable, Sendable {
     var number: Float { Float(Self.allCases.firstIndex(of: self) ?? 0) }
 }
 
+enum Lettering: String, CaseIterable, Codable, Sendable {
+    case handwritten, clean
+
+    var title: String { rawValue.capitalized }
+}
+
 enum Creature: String, CaseIterable, Codable, Sendable {
     case none, cat, bunny, bear, frog, dragon
 
@@ -83,7 +89,7 @@ enum Creature: String, CaseIterable, Codable, Sendable {
 }
 
 enum Outfit: String, CaseIterable, Codable, Sendable {
-    case none, partyHat, bowTie, scarf
+    case none, partyHat, bowTie, scarf, glasses, sunglasses
 
     var title: String {
         switch self {
@@ -91,9 +97,35 @@ enum Outfit: String, CaseIterable, Codable, Sendable {
         case .partyHat: "Party hat"
         case .bowTie: "Bow tie"
         case .scarf: "Scarf"
+        case .glasses: "Round glasses"
+        case .sunglasses: "Sunglasses"
         }
     }
     var number: Float { Float(Self.allCases.firstIndex(of: self) ?? 0) }
+}
+
+/// Paper, pin, pen and letters that go together. The creature is the user's own, so a style leaves it alone.
+enum Preset: String, CaseIterable, Sendable {
+    case classic, ivory, stone, sage, slate
+
+    var title: String { rawValue.capitalized }
+
+    func applied(to look: Look) -> Look {
+        var look = look
+        func set(_ paper: Int, pin: Int, pen: Int) {
+            (look.paper, look.pin, look.pen) = (Tint(hex: paper), Tint(hex: pin), Tint(hex: pen))
+        }
+        switch self {
+        case .classic: set(0xFEED87, pin: 0xCC0E0D, pen: 0x26307A)
+        case .ivory: set(0xF3EDDF, pin: 0xB08B52, pen: 0x2F3A4C)
+        case .stone: set(0xE3E5E7, pin: 0x59616C, pen: 0x2F3A4C)
+        case .sage: set(0xD3DDCD, pin: 0x58755F, pen: 0x2B4536)
+        case .slate: set(0x38424F, pin: 0xC3C8CF, pen: 0xDCE4EC)
+        }
+        look.ruling = .plain
+        look.lettering = self == .classic ? .handwritten : .clean
+        return look
+    }
 }
 
 /// Everything about the note's looks that the user can choose.
@@ -102,14 +134,17 @@ struct Look: Codable, Equatable, Sendable {
     var ruling = Ruling.plain
     var pin = Tint(hex: 0xCC0E0D)
     var pen = Tint(hex: 0x26307A)
+    var lettering = Lettering.handwritten
     var creature = Creature.cat
     var fur = Creature.cat.fur
     var outfit = Outfit.none
     var name = "Biscuit"
 
-    static let papers = [0xFEED87, 0xFFC4D3, 0xBFE1FB, 0xC6EFCB, 0xDCCDFB, 0xFFD2A3, 0xFAF7EF, 0xCDAE80, 0x2C3246].map(Tint.init(hex:))
-    static let pins = [0xCC0E0D, 0x1F5FD6, 0x1E9E4A, 0xEDB20C, 0x7B3FC4, 0xF0F0F0, 0x25272D].map(Tint.init(hex:))
-    static let pens = [0x26307A, 0x1E1E22, 0xB3202A, 0x1C6B3C, 0x5B2A8C].map(Tint.init(hex:))
+    static let papers = [0xFEED87, 0xFFC4D3, 0xBFE1FB, 0xC6EFCB, 0xDCCDFB, 0xFFD2A3, 0xFAF7EF, 0xCDAE80, 0x2C3246,
+                         0xF3EDDF, 0xE3E5E7, 0xD3DDCD, 0xC9D3DE, 0x38424F].map(Tint.init(hex:))
+    static let pins = [0xCC0E0D, 0x1F5FD6, 0x1E9E4A, 0xEDB20C, 0x7B3FC4, 0xF0F0F0, 0x25272D,
+                       0xB08B52, 0x59616C, 0x58755F, 0xC3C8CF].map(Tint.init(hex:))
+    static let pens = [0x26307A, 0x1E1E22, 0xB3202A, 0x1C6B3C, 0x5B2A8C, 0x2F3A4C, 0x2B4536, 0xDCE4EC].map(Tint.init(hex:))
     static let furs = [0xE8964A, 0xE9E1DA, 0x9A6540, 0x74B84A, 0x8A6BD1, 0x4F5560, 0xF2A0B8, 0x6FB4DE].map(Tint.init(hex:))
     static let longestName = 20
 
@@ -125,6 +160,7 @@ struct Look: Codable, Equatable, Sendable {
         read(.ruling, &ruling)
         read(.pin, &pin)
         read(.pen, &pen)
+        read(.lettering, &lettering)
         read(.creature, &creature)
         read(.fur, &fur)
         read(.outfit, &outfit)
@@ -146,6 +182,24 @@ struct Look: Codable, Equatable, Sendable {
     var stroke: Color { penTint.color }
     /// Pencil.
     var faded: Color { fadedTint.color }
+
+    /// Nil once the user has changed one of its parts.
+    var preset: Preset? { Preset.allCases.first { $0.applied(to: self) == self } }
+
+    // The letters. The sizes are those of the handwriting. Typed letters look bigger, so they are set smaller.
+
+    /// For titles. Uses the system font by itself if the handwriting is missing.
+    func hand(_ size: CGFloat) -> Font {
+        lettering == .clean ? .system(size: size * 14 / 17, weight: .medium) : .custom("BradleyHandITCTT-Bold", fixedSize: size)
+    }
+    /// For small or long text, which has to be easy to read.
+    func small(_ size: CGFloat) -> Font {
+        lettering == .clean ? .system(size: size * 0.95) : .custom("Noteworthy-Light", fixedSize: size)
+    }
+    /// Between the lines of a title. On lined paper they are 22 points apart, whatever the letters.
+    var titleSpacing: CGFloat { lettering == .handwritten ? 0.75 : ruling == .plain ? 1.5 : 5.5 }
+    /// Puts typed letters on the same line as handwritten ones.
+    var titleDrop: CGFloat { lettering == .handwritten ? 0 : 0.9 }
 
     /// The height of a line on lined paper, which the rows keep to. Nil on plain paper.
     var lineHeight: CGFloat? { ruling == .plain ? nil : 22 }

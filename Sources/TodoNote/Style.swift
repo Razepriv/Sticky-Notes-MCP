@@ -1,7 +1,7 @@
 import SwiftUI
 import TodoCore
 
-/// The note's sizes and handwriting. Its colors are in `Look`, and are the same in light and dark mode.
+/// The note's sizes. Its colors and letters are in `Look`, and the colors are the same in light and dark mode.
 enum Style {
     static let width: CGFloat = 252
     /// Room around the paper for its shadow, the pin, the flags, a little swing, and the creature on its top edge.
@@ -11,11 +11,6 @@ enum Style {
     /// How much of the screen above the paper the creature needs.
     static let headroom: CGFloat = 54
     static let listHeight: CGFloat = 560
-
-    /// Handwriting. Uses the system font by itself if it is missing.
-    static func hand(_ size: CGFloat) -> Font { .custom("BradleyHandITCTT-Bold", fixedSize: size) }
-    /// For small or long text, which has to be easy to read.
-    static func small(_ size: CGFloat) -> Font { .custom("Noteworthy-Light", fixedSize: size) }
 }
 
 extension Item {
@@ -50,7 +45,7 @@ struct PaperButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Style.hand(13))
+            .font(look.hand(13))
             .foregroundStyle(look.ink)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)

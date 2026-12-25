@@ -340,7 +340,7 @@ final class NoteWindow: NSObject, NSWindowDelegate {
 
     /// A picture of some of the words, to put on paper that moves.
     private func picture(of view: some View) -> (any MTLTexture)? {
-        let renderer = ImageRenderer(content: view.font(Style.hand(17)).foregroundStyle(model.settings.look.ink)
+        let renderer = ImageRenderer(content: view.font(model.settings.look.hand(17)).foregroundStyle(model.settings.look.ink)
             .environment(\.colorScheme, .light).environment(\.look, model.settings.look))
         renderer.scale = panel.backingScaleFactor
         return renderer.cgImage.flatMap { PaperRenderer.shared?.texture($0) }

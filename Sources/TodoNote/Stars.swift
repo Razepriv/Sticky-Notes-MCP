@@ -91,15 +91,15 @@ struct StarPage: View {
         let stars = Set(model.settings.starDays)
         let count = month.days.count { stars.contains($0) }
         VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: month.name).font(Style.hand(24)).foregroundStyle(look.ink)
+            Text(verbatim: month.name).font(look.hand(24)).foregroundStyle(look.ink)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 3) {
                 ForEach(Array(month.weekdays.enumerated()), id: \.offset) { _, letter in
-                    Text(verbatim: letter).font(Style.small(10)).foregroundStyle(look.faded)
+                    Text(verbatim: letter).font(look.small(10)).foregroundStyle(look.faded)
                 }
                 ForEach(0..<month.offset, id: \.self) { _ in Color.clear.frame(height: 27) }
                 ForEach(Array(month.days.enumerated()), id: \.element) { index, day in
                     ZStack {
-                        Text(verbatim: "\(index + 1)").font(Style.hand(14))
+                        Text(verbatim: "\(index + 1)").font(look.hand(14))
                             .foregroundStyle(day <= month.today ? look.ink : look.faded.opacity(0.65))
                         if stars.contains(day) {
                             FoilStar(light: light).frame(width: 27, height: 27)
@@ -114,7 +114,7 @@ struct StarPage: View {
             }
             Text(verbatim: count == 0 ? "Clear the note to get today's star."
                  : count == 1 ? "1 star this month" : "\(count) stars this month")
-                .font(Style.hand(15)).foregroundStyle(look.ink)
+                .font(look.hand(15)).foregroundStyle(look.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(EdgeInsets(top: 10, leading: 14, bottom: 34, trailing: 14))

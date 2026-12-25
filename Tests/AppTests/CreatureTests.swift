@@ -290,6 +290,31 @@ struct LookTests {
         #expect(look.ruling == .plain)
     }
 
+    @Test func aStyleChangesThePaperButNotTheCreature() {
+        #expect(Preset.classic.applied(to: Look()) == Look())
+        var look = Look()
+        (look.creature, look.outfit, look.name, look.ruling) = (.bear, .glasses, "Bruno", .grid)
+        for preset in Preset.allCases {
+            let next = preset.applied(to: look)
+            #expect(next.preset == preset)
+            #expect(next.creature == .bear && next.outfit == .glasses && next.name == "Bruno" && next.fur == look.fur)
+            #expect(next.lettering == (preset == .classic ? .handwritten : .clean))
+            // Each is made of colors that the settings offer one by one, and its pen needs no correction.
+            #expect(Look.papers.contains(next.paper) && Look.pins.contains(next.pin) && Look.pens.contains(next.pen))
+            #expect(next.penTint == next.pen)
+            var changed = next
+            changed.pin = Tint(hex: 0x123456)
+            #expect(changed.preset == nil)
+        }
+    }
+
+    /// A look that was saved before there was a choice of letters keeps its handwriting.
+    @Test func anOlderLookKeepsItsHandwriting() throws {
+        var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Look())) as? [String: Any])
+        fields["lettering"] = nil
+        #expect(try JSONDecoder().decode(Look.self, from: JSONSerialization.data(withJSONObject: fields)) == Look())
+    }
+
     @Test func theLookIsRemembered() throws {
         let name = "todo-note-tests-\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
@@ -300,7 +325,7 @@ struct LookTests {
         var changes = 0
         settings.onLook = { changes += 1 }
         settings.look.creature = .dragon
-        settings.look.ruling = .ruled
+        settings.look.lettering = .clean
         settings.look.paper = Tint(hex: 0x123456)
         settings.hasSound = false
         settings.volume = 0.2

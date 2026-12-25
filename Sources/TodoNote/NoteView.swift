@@ -67,7 +67,7 @@ struct NotePage: View {
         }
         .frame(width: Style.width)
         .overlay(alignment: .bottomTrailing) { if !isRolledUp, !isPicture { corner } }
-        .font(Style.hand(17))
+        .font(look.hand(17))
         .foregroundStyle(look.ink)
         .environment(\.colorScheme, .light)
         .environment(\.look, look)
@@ -77,7 +77,7 @@ struct NotePage: View {
     private var header: some View {
         HStack {
             Text(verbatim: "\(model.waitingCount) waiting")
-                .font(Style.hand(15))
+                .font(look.hand(15))
                 .contentTransition(.numericText())
                 .animation(reduceMotion ? nil : .snappy, value: model.waitingCount)
             Spacer()
@@ -136,13 +136,13 @@ struct NotePage: View {
             if model.items.count > NoteModel.shortList {
                 Button(model.isExpanded ? "Show less" : "+\(model.hiddenCount) more") { model.isExpanded.toggle() }
                     .buttonStyle(.plain)
-                    .font(Style.hand(14))
+                    .font(look.hand(14))
                     .foregroundStyle(look.faded)
                     .padding(.top, 5)
             }
             if let notice = model.notice {
                 Button { model.dismissNotice() } label: {
-                    Text(verbatim: notice).font(Style.small(11.5)).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: notice).font(look.small(11.5)).frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(7)
                         .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 2))
@@ -188,13 +188,13 @@ private struct AllClear: View {
                     .rotationEffect(.degrees(isStuck || isPicture ? -9 : 50))
                     .scaleEffect(isStuck || isPicture ? 1 : 2.4)
                     .opacity(isStuck || isPicture ? 1 : 0)
-                Text(verbatim: "All clear!").font(Style.hand(22))
-                Text(verbatim: "You got today's star.").font(Style.hand(14)).foregroundStyle(look.faded)
+                Text(verbatim: "All clear!").font(look.hand(22))
+                Text(verbatim: "You got today's star.").font(look.hand(14)).foregroundStyle(look.faded)
             } else {
                 VStack(spacing: 2) {
                     Text(verbatim: "Nothing waiting.")
                     if look.creature != .none, !look.name.isEmpty {
-                        Text(verbatim: "\(look.name) is having a nap.").font(Style.hand(14))
+                        Text(verbatim: "\(look.name) is having a nap.").font(look.hand(14))
                     }
                 }
                 .foregroundStyle(look.faded).padding(.vertical, 30)
@@ -280,7 +280,7 @@ struct ItemRow: View {
     @ViewBuilder private var box: some View {
         if item.kind != .permission, item.state == .open {
             Button { isApproved ? model.undo(item) : model.approve(item) } label: {
-                InkBox(seed: item.id).stroke(look.stroke, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                outline.stroke(look.stroke, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
                     .frame(width: 14, height: 14)
                     .overlay {
                         InkTick().trim(from: 0, to: isApproved ? 1 : 0)
@@ -298,19 +298,25 @@ struct ItemRow: View {
         }
     }
 
+    /// Typed words go with a neat box.
+    private var outline: AnyShape {
+        look.lettering == .clean ? AnyShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous)) : AnyShape(InkBox(seed: item.id))
+    }
+
     private var text: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: item.title).lineLimit(model.willContinue(item) ? nil : 3)
                 .textRenderer(InkStrike(progress: ink, seed: item.id, pen: look.stroke))
-                .lineSpacing(0.75)
+                .lineSpacing(look.titleSpacing)
                 .overlayPreferenceValue(Text.LayoutKey.self) { layouts in if !isPicture { lineFinder(layouts) } }
+                .padding(.top, look.titleDrop)
             // Approving sends this to the agent, so it is shown word for word.
             if model.willContinue(item), let question = item.extraQuestion {
-                Text(verbatim: question).font(Style.small(12))
+                Text(verbatim: question).font(look.small(12))
             }
             VStack(alignment: .leading, spacing: 0) {
                 if let whom = item.whom {
-                    Text(verbatim: "For \(whom)").font(Style.hand(13)).foregroundStyle(look.stroke)
+                    Text(verbatim: "For \(whom)").font(look.hand(13)).foregroundStyle(look.stroke)
                         .lineLimit(1).truncationMode(.tail).help(Text(verbatim: whom))
                 }
                 // The Claude app cannot be sent to an exact chat, so its name has to be readable here.
@@ -321,7 +327,7 @@ struct ItemRow: View {
                     .lineLimit(1)
                     .padding(.trailing, canUndo ? 74 : 0)
             }
-            .font(Style.small(11))
+            .font(look.small(11))
             .foregroundStyle(look.faded)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

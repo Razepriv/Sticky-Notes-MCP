@@ -65,9 +65,17 @@ struct SettingsView: View {
                     Text("Approving a question also tells the agent to go ahead.")
                 }
             }
+            Section("Style") {
+                Choices(title: "Ready-made", choices: Preset.allCases, choice: preset, name: \.title) {
+                    PaperSample(look: $0.applied(to: settings.look), ruling: .plain, hasPin: true)
+                }
+                Picker("Letters", selection: $settings.look.lettering) {
+                    ForEach(Lettering.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            }
             Section("Paper") {
                 Swatches(title: "Color", choices: Look.papers, choice: $settings.look.paper)
-                Choices(title: "Type", choices: Ruling.allCases, choice: $settings.look.ruling, name: \.title) { PaperSample(look: settings.look, ruling: $0) }
+                Choices(title: "Type", choices: Ruling.allCases, choice: Binding($settings.look.ruling), name: \.title) { PaperSample(look: settings.look, ruling: $0) }
             }
             Section("Pin and pen") {
                 Swatches(title: "Pin", choices: Look.pins, choice: $settings.look.pin)
@@ -78,7 +86,7 @@ struct SettingsView: View {
                 }
             }
             Section("Creature") {
-                Choices(title: "Kind", choices: Creature.allCases, choice: kind, name: \.title) { CreatureSample(look: settings.look, creature: $0) }
+                Choices(title: "Kind", choices: Creature.allCases, choice: Binding(kind), name: \.title) { CreatureSample(look: settings.look, creature: $0) }
                 if settings.look.creature != .none {
                     TextField("Name", text: Binding { settings.look.name } set: { settings.look.name = String($0.prefix(Look.longestName)) })
                     Swatches(title: "Fur", choices: Look.furs, choice: $settings.look.fur)
@@ -138,6 +146,10 @@ struct SettingsView: View {
         }
     }
 
+    private var preset: Binding<Preset?> {
+        Binding { settings.look.preset } set: { if let next = $0 { settings.look = next.applied(to: settings.look) } }
+    }
+
     private func setLogin(_ isOn: Bool) {
         do {
             try LoginItem.set(isOn)
@@ -158,18 +170,13 @@ private struct Swatches: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack(spacing: 7) {
-                ForEach(choices, id: \.self) { tint in
-                    Button { choice = tint } label: {
-                        Circle().fill(tint.color)
-                            .overlay { Circle().strokeBorder(.primary.opacity(0.22), lineWidth: 0.5) }
-                            .frame(width: 19, height: 19)
-                            .padding(3)
-                            .overlay { if tint == choice { Circle().strokeBorder(Color.accentColor, lineWidth: 2) } }
+            HStack(alignment: .top, spacing: 7) {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(stride(from: 0, to: choices.count, by: Self.inRow)), id: \.self) { start in
+                        HStack(spacing: 7) {
+                            ForEach(choices[start..<min(start + Self.inRow, choices.count)], id: \.self) { swatch($0) }
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: "\(title) \((choices.firstIndex(of: tint) ?? 0) + 1) of \(choices.count)"))
-                    .accessibilityAddTraits(tint == choice ? .isSelected : [])
                 }
                 ColorPicker(title, selection: Binding { choice.color } set: { if let tint = Tint($0) { choice = tint } }, supportsOpacity: false)
                     .labelsHidden()
@@ -177,13 +184,29 @@ private struct Swatches: View {
             }
         }
     }
+
+    private static let inRow = 8
+
+    private func swatch(_ tint: Tint) -> some View {
+        Button { choice = tint } label: {
+            Circle().fill(tint.color)
+                .overlay { Circle().strokeBorder(.primary.opacity(0.22), lineWidth: 0.5) }
+                .frame(width: 19, height: 19)
+                .padding(3)
+                .overlay { if tint == choice { Circle().strokeBorder(Color.accentColor, lineWidth: 2) } }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: "\(title) \((choices.firstIndex(of: tint) ?? 0) + 1) of \(choices.count)"))
+        .accessibilityAddTraits(tint == choice ? .isSelected : [])
+    }
 }
 
 /// A row of pictures to choose from.
 private struct Choices<Choice: Hashable, Sample: View>: View {
     let title: String
     let choices: [Choice]
-    @Binding var choice: Choice
+    /// Nil if none of them is chosen.
+    @Binding var choice: Choice?
     let name: (Choice) -> String
     @ViewBuilder let sample: (Choice) -> Sample
 
@@ -215,10 +238,11 @@ private struct Choices<Choice: Hashable, Sample: View>: View {
 private struct PaperSample: View {
     let look: Look
     let ruling: Ruling
+    var hasPin = false
 
     var body: some View {
         if let picture {
-            Image(decorative: picture, scale: 2)
+            Image(decorative: picture, scale: 2).background(.secondary.opacity(0.3))
         } else {
             look.paper.color
         }
@@ -231,6 +255,10 @@ private struct PaperSample: View {
         sheet.view = SIMD2(58, 58)
         sheet.origin = SIMD2(-14, -36)
         sheet.size = SIMD2(400, 400)
+        if hasPin {
+            sheet.origin = SIMD2(-171, 12)
+            sheet.hasPin = 1
+        }
         return PaperRenderer.shared?.picture(of: sheet)
     }
 }

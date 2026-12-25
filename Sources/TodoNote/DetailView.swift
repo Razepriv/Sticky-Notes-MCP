@@ -9,7 +9,7 @@ struct DetailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: item.title).font(Style.hand(19)).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: item.title).font(look.hand(19)).fixedSize(horizontal: false, vertical: true)
             if let question = item.extraQuestion { block(question) }
             if let details = item.details { block(details) }
             if let prompt = item.prompt {
@@ -24,11 +24,11 @@ struct DetailView: View {
                 Button(link.hasPrefix("/") ? "Show file" : "Open link") { model.openLink(item) }
             }
             VStack(alignment: .leading, spacing: 2) {
-                if let whom = item.whom { Text(verbatim: "For \(whom)").font(Style.small(12.5)).foregroundStyle(look.ink) }
+                if let whom = item.whom { Text(verbatim: "For \(whom)").font(look.small(12.5)).foregroundStyle(look.ink) }
                 Text(verbatim: item.origin)
                 Text(verbatim: item.folder).lineLimit(2).truncationMode(.middle)
             }
-            .font(Style.small(11))
+            .font(look.small(11))
             .foregroundStyle(look.faded)
             HStack {
                 Button("Open chat") { model.openChat(item) }
@@ -44,7 +44,7 @@ struct DetailView: View {
             }
         }
         .buttonStyle(PaperButton())
-        .font(Style.small(12.5))
+        .font(look.small(12.5))
         .foregroundStyle(look.ink)
         .padding(14)
         .frame(width: 320, alignment: .leading)
@@ -56,7 +56,7 @@ struct DetailView: View {
     /// so there is a sign that more follows: 172 points is about 11.5 lines at size 12, 161 about 11.5 at size 11.
     private func block(_ text: String, title: String? = nil, size: CGFloat = 12.5, height: CGFloat = 172) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            if let title { Text(verbatim: title).font(Style.small(11)).foregroundStyle(look.faded) }
+            if let title { Text(verbatim: title).font(look.small(11)).foregroundStyle(look.faded) }
             ViewThatFits(in: .vertical) {
                 plain(text, size: size)
                 ScrollView { plain(text, size: size) }.scrollIndicatorsFlash(onAppear: true)
@@ -67,7 +67,7 @@ struct DetailView: View {
     }
 
     private func plain(_ text: String, size: CGFloat) -> some View {
-        Text(verbatim: text).font(Style.small(size)).textSelection(.enabled)
+        Text(verbatim: text).font(look.small(size)).textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
     }

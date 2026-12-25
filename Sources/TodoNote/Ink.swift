@@ -104,9 +104,9 @@ struct PageFlag: View {
 
     private var color: Color? {
         switch kind {
-        case .permission: Color(red: 0.93, green: 0.20, blue: 0.24)
-        case .question: Color(red: 0.16, green: 0.50, blue: 0.93)
-        case .review: Color(red: 0.18, green: 0.66, blue: 0.36)
+        case .permission: Color(red: 0.84, green: 0.30, blue: 0.30)
+        case .question: Color(red: 0.24, green: 0.48, blue: 0.78)
+        case .review: Color(red: 0.27, green: 0.60, blue: 0.42)
         case .todo: nil
         }
     }
@@ -114,10 +114,10 @@ struct PageFlag: View {
     var body: some View {
         if let color {
             UnevenRoundedRectangle(topLeadingRadius: 0.5, bottomLeadingRadius: 0.5, bottomTrailingRadius: 2.5, topTrailingRadius: 2.5)
-                .fill(LinearGradient(colors: [color.opacity(0.42), color.opacity(0.80), color.opacity(0.94)], startPoint: .leading, endPoint: .trailing))
-                .overlay(alignment: .top) { Color.white.opacity(0.45).frame(height: 1).padding(.trailing, 2) }
+                .fill(LinearGradient(colors: [color.opacity(0.62), color.opacity(0.82), color.opacity(0.88)], startPoint: .leading, endPoint: .trailing))
+                .overlay(alignment: .top) { Color.white.opacity(0.28).frame(height: 0.5).padding(.trailing, 2) }
                 .frame(width: 21, height: 13)
-                .shadow(color: .black.opacity(0.28), radius: 1.2, x: 0.6, y: 1.2)
+                .shadow(color: .black.opacity(0.16), radius: 1.6, x: 0.3, y: 1)
                 .accessibilityHidden(true)
         }
     }

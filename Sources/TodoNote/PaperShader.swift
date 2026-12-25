@@ -88,12 +88,12 @@ static float3 paper(float2 m, float2 size, bool isBack, float4 look) {
     float fibres = smoothstep(0.70, 0.95, noise(t * float2(0.28, 2.3) + 40));
     float grain = hash(floor(m * 2)) - 0.5;
     float waves = layered(m * 0.011 + 7) - 0.47;
-    color *= 1 + 0.030 * pulp - 0.022 * fibres + 0.018 * grain + 0.060 * waves;
+    color *= 1 + 0.020 * pulp - 0.014 * fibres + 0.012 * grain + 0.036 * waves;
     if (!isBack) {
         // The glued strip lies flat. Below it the paper bows towards the viewer and into the light.
         float down = clamp(m.y / max(size.y, 1.0), 0.0, 1.0);
         float glue = 1 - smoothstep(30.0, 46.0, m.y);
-        color *= 0.985 - 0.018 * glue + 0.035 * smoothstep(0.15, 1.0, down) - 0.020 * m.x / size.x;
+        color *= 0.985 - 0.012 * glue + 0.024 * smoothstep(0.15, 1.0, down) - 0.014 * m.x / size.x;
     }
     return color;
 }
@@ -144,12 +144,12 @@ static float4 pinAt(float2 p, float out, float4 below, float3 plastic) {
     float3 light = normalize(float3(-0.42, -0.62, 0.80));
     for (int i = 0; i < 44 && travelled < 34; i++) {
         float d = pinDistance(float3(p, 0) + light * travelled, axis, lifted).x;
-        lit = min(lit, 0.5 + 0.5 * d / (0.13 * travelled + 0.25));
+        lit = min(lit, 0.5 + 0.5 * d / (0.20 * travelled + 0.30));
         if (lit < 0) break;
         travelled += clamp(abs(d) * 0.6, 0.35, 1.4);
     }
     lit = smoothstep(0.0, 1.0, clamp(lit, 0.0, 1.0));
-    float4 color = float4(below.rgb * mix(0.50, 1.0, lit), below.a);
+    float4 color = float4(below.rgb * mix(0.66, 1.0, lit), below.a);
 
     float3 q = float3(p, 30);
     float nearest = 100;
@@ -172,8 +172,8 @@ static float4 pinAt(float2 p, float out, float4 below, float3 plastic) {
             if (hit.y > 0.5) {
                 shade = mix(float3(0.30, 0.31, 0.34), float3(0.97), smoothstep(-0.5, 0.6, -r.y - r.x * 0.4));
             } else {
-                shade = plastic * (0.34 + 0.86 * diffuse) + plastic * 0.44 * edge;
-                shade += 0.16 * edge + 0.62 * window + 0.30 * pow(max(dot(r, light), 0.0), 26.0);
+                shade = plastic * (0.46 + 0.66 * diffuse) + plastic * 0.30 * edge;
+                shade += 0.10 * edge + 0.34 * window + 0.16 * pow(max(dot(r, light), 0.0), 26.0);
             }
             return float4(min(shade, 1.0), 1);
         }
@@ -224,15 +224,15 @@ fragment float4 sheetFragment(Corner in [[stage_in]], constant Sheet &sheet [[bu
     // Tight at the glued top, wide and soft at the bottom, where the paper stands away from the surface.
     float down = clamp(p.y / size.y, 0.0, 1.0);
     if (sheet.hasPad > 0) {
-        float cast = 0.30 * shadowOfBox(p - float2(1.0, mix(1.5, 6.5, down) * sheet.lift), size,
-                                        mix(2.5, 7.5, down) * sheet.lift);
-        float touch = 0.26 * shadowOfBox(p - float2(0, 0.8), size, 1.3);
+        float cast = 0.22 * shadowOfBox(p - float2(0.6, mix(1.5, 6.5, down) * sheet.lift), size,
+                                        mix(3.0, 9.0, down) * sheet.lift);
+        float touch = 0.17 * shadowOfBox(p - float2(0, 0.7), size, 1.4);
         color = solid(shadowColor, max(cast, touch));
         // The next sheets of the pad show as thin lines below and to the right.
         for (int i = 2; i >= 1; i--) {
             float2 m = p - float2(0.5, 0.9) * i;
             float covered = inside(m, size, sheet.scale) * (1 - smoothstep(0.0, 1.0, sheet.roll));
-            color = over(solid(paper(float2(m.x, m.y), size, false, sheet.paper) * (0.93 - 0.05 * i), covered), color);
+            color = over(solid(paper(float2(m.x, m.y), size, false, sheet.paper) * (0.955 - 0.035 * i), covered), color);
         }
     }
 
