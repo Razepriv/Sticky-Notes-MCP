@@ -36,7 +36,7 @@ PAPER THAT BEHAVES LIKE PAPER
 MADE YOURS
 • Five styles, from classic yellow to slate, with handwriting or clean letters
 • A plush cat, bunny, bear, frog or dragon, with glasses if you like
-• On top of your windows, on the desktop, or in the menu bar
+• On the desktop until you click it, always on top, or in the menu bar
 
 PRIVATE
 • No account and no tracking

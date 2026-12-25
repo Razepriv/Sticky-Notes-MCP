@@ -44,6 +44,8 @@ final class CreatureView: MetalView {
     }
 
     var position: CGPoint { performer.position }
+    /// Whether it has nothing to do.
+    var isIdle: Bool { isHidden || performer.isIdle }
 
     /// Its picture, for a scene in front of the note, and the picture's top left corner in the window.
     var portrait: (creature: Plush, corner: CGPoint) {

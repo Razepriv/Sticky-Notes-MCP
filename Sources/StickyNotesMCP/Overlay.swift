@@ -31,6 +31,10 @@ final class Overlay: NSPanel {
 
     override var canBecomeKey: Bool { false }
 
+    /// macOS moves a window that reaches past the top of the screen down onto it. What is drawn here has to stay where
+    /// it belongs on the note, even if part of it is out of sight.
+    override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
+
     func play(_ scene: @escaping (CAMetalLayer, Double) -> Bool, onEnd: @escaping () -> Void) {
         self.scene = scene
         self.onEnd = onEnd
@@ -173,6 +177,9 @@ struct Peel {
 
     /// It fades while it turns over, so that it does not lie across the rest of the screen.
     var opacity: Double { end == .turned ? max(0, min(1, (0.94 - progress) / 0.28)) : 1 }
+
+    /// Its shadow on the pad is gone by the time the pad moves, because it is drawn for a pad that hangs still.
+    var shade: Double { end == .turned ? max(0, min(1, (0.6 - progress) / 0.22)) : 1 }
 
     var isOver: Bool { end != nil && (opacity <= 0 || x.isAtRest && y.isAtRest) }
 

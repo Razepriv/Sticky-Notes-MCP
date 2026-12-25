@@ -31,11 +31,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = mainMenu()
         menu = NoteMenu(settings: model.settings, onPlace: { [weak self] in self?.window.applyPlace() },
                         onConnect: { [connectWindow] in Task { await connectWindow.show() } },
-                        onSettings: { [weak self] in self?.settingsWindow.show() },
+                        onSettings: { [weak self] in self?.openSettings() },
                         onProblem: { [model] in model.report($0) })
-        window = NoteWindow(model: model) { [menu] in menu!.make() }
+        window = NoteWindow(model: model, openSettings: { [weak self] in self?.openSettings() }) { [menu] in menu!.make() }
+        window.isInUse = { [weak self] in self?.settingsWindow.isOpen == true }
         model.start()
         window.applyPlace()
+        // Otherwise a note on the desktop could start out of sight, behind the windows.
+        if model.settings.place == .onDesktop { window.show() }
         api.apply()
 
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -87,8 +90,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return bar
     }
 
-    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    /// The note comes along, because it shows every change at once.
+    private func openSettings() {
         window.show()
+        settingsWindow.show()
+    }
+
+    /// The user opened the app again while it is running.
+    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openSettings()
         return false
     }
 

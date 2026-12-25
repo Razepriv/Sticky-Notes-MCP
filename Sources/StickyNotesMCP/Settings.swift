@@ -1,14 +1,23 @@
 import Foundation
 import Observation
+import SwiftUI
 
 enum Place: String, CaseIterable {
-    case onTop, onDesktop, menuBar
+    case onDesktop, onTop, menuBar
 
     var title: String {
         switch self {
         case .onTop: "Always on top"
         case .onDesktop: "On the desktop"
         case .menuBar: "Menu bar only"
+        }
+    }
+
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .onDesktop: "It lies behind your windows. Click it, or its icon in the menu bar, to bring it to the front. It goes back when you are done."
+        case .onTop: "It stays in front of all your windows."
+        case .menuBar: "It shows when you click its icon in the menu bar."
         }
     }
 }
@@ -52,7 +61,7 @@ final class Settings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        place = defaults.string(forKey: "place").flatMap(Place.init) ?? .onTop
+        place = defaults.string(forKey: "place").flatMap(Place.init) ?? .onDesktop
         continuesAfterApprove = defaults.bool(forKey: "continuesAfterApprove")
         isRolledUp = defaults.bool(forKey: "isRolledUp")
         let saved = defaults.array(forKey: "corner") as? [Double] ?? []

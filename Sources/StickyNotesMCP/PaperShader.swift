@@ -20,6 +20,7 @@ struct Sheet {
     float hasPad;     // whether more sheets lie under this one
     float opacity;
     float scale;      // pixels per point
+    float shade;      // how much a lifted corner darkens the sheet below it
 };
 
 struct Ball {
@@ -255,7 +256,7 @@ fragment float4 sheetFragment(Corner in [[stage_in]], constant Sheet &sheet [[bu
         // What the lifted part darkens on the sheet below.
         if (s > 0) {
             float reach = exp(-max(s - r, 0.0) / (3 + r * 0.9));
-            color = over(solid(shadowColor, 0.42 * reach * inside(p, size, sheet.scale)), color);
+            color = over(solid(shadowColor, 0.42 * sheet.shade * reach * inside(p, size, sheet.scale)), color);
         }
         // The front of the sheet, up to the fold.
         float2 front = along + d * (s < 0 ? s : r * bend);

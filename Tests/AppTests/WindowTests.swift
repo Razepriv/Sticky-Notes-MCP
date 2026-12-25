@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 import TodoCore
 @testable import StickyNotesMCP
@@ -71,20 +72,61 @@ struct WindowTests {
         #expect(window.panel.frame.width == Style.width + Style.margins.leading + Style.margins.trailing)
     }
 
+    /// The note is near the top of the screen more often than not, and the sheet turns over above it.
+    @Test func aSceneAboveTheScreenStaysWhereItBelongs() throws {
+        let screen = try #require(NSScreen.screens.first)
+        let note = NotePanel()
+        let frame = CGRect(x: screen.frame.minX + 40, y: screen.frame.maxY - 200, width: 300, height: 500)
+        #expect(Overlay(frame: frame, above: note).constrainFrameRect(frame, to: screen) == frame)
+    }
+
+    /// January 2027 needs six weeks. The picture on the sheet that is turned over has to show all of them.
+    @Test func thePictureOfAPageIsAsTallAsThePage() throws {
+        let app = try App()
+        _ = try app.add(.review, "Check the login fix")
+        for page in [NoteModel.Page.list, .stars] {
+            let live = NSHostingView(rootView: NotePage(model: app.model, page: page)).fittingSize
+            let picture = try #require(ImageRenderer(content: NotePage(model: app.model, page: page, isPicture: true)).nsImage).size
+            #expect(abs(live.height - picture.height) <= 1, "\(page): \(live.height) and \(picture.height)")
+        }
+    }
+
+    @Test func aClickedNoteGoesBackOnceThePointerHasLeftIt() {
+        var visit = NoteWindow.Visit(isCalled: false)
+        func isDone(after time: Double, isOver: Bool, isBusy: Bool) -> Bool { visit.pass(time, isOver: isOver, isBusy: isBusy) }
+        #expect(!isDone(after: 60, isOver: true, isBusy: false))
+        #expect(!isDone(after: 2, isOver: false, isBusy: false))
+        // Something is open, or can still be undone.
+        #expect(!isDone(after: 60, isOver: false, isBusy: true))
+        #expect(!isDone(after: 2, isOver: false, isBusy: false))
+        #expect(isDone(after: 1, isOver: false, isBusy: false))
+        #expect(visit.endsWithAnotherApp)
+    }
+
+    @Test func aCalledNoteWaitsForThePointer() {
+        var visit = NoteWindow.Visit(isCalled: true)
+        func isDone(after time: Double, isOver: Bool, isBusy: Bool) -> Bool { visit.pass(time, isOver: isOver, isBusy: isBusy) }
+        #expect(!visit.endsWithAnotherApp)
+        #expect(!isDone(after: 60, isOver: false, isBusy: false))
+        #expect(visit.endsWithAnotherApp)
+        #expect(!isDone(after: 1, isOver: true, isBusy: false))
+        #expect(isDone(after: 3, isOver: false, isBusy: false))
+    }
+
     @Test func remembersTheUsersChoices() throws {
         let name = "sticky-notes-tests-\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let defaults = try #require(UserDefaults(suiteName: name))
         let settings = Settings(defaults: defaults)
-        #expect(settings.place == .onTop)
+        #expect(settings.place == .onDesktop)
         #expect(!settings.continuesAfterApprove)
         #expect(settings.corner == nil)
-        settings.place = .onDesktop
+        settings.place = .onTop
         settings.continuesAfterApprove = true
         settings.isRolledUp = true
         settings.corner = CGPoint(x: 12, y: 700)
         let next = Settings(defaults: defaults)
-        #expect(next.place == .onDesktop)
+        #expect(next.place == .onTop)
         #expect(next.continuesAfterApprove)
         #expect(next.isRolledUp)
         #expect(next.corner == CGPoint(x: 12, y: 700))

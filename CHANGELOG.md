@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The app is now called Sticky Notes MCP. It was Todo Note. The MCP server is `sticky-notes`, and items are kept in `~/Library/Application Support/StickyNotesMCP`
+- The note lives on the desktop. A click on it or on its menu bar icon brings it in front of the other windows, and it goes back when you are done. Pulling out the pin keeps it in front
+- Opening the app while it runs also opens its settings, and the note has a gear for them
+
+### Fixed
+
+- A page turned near the top of the screen came off lower down, as a second note
+- The words of both pages showed on top of each other for a moment after a turn
+- The note changed its height as soon as its corner was touched, not when the page had left
+- The last week of a six-week month was missing from the sheet while the page turned
 
 ### Added
 

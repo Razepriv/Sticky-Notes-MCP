@@ -30,6 +30,8 @@ final class SettingsWindow {
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
     }
+
+    var isOpen: Bool { window?.isVisible == true }
 }
 
 struct SettingsView: View {
@@ -54,6 +56,7 @@ struct SettingsView: View {
                     ForEach(Place.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .onChange(of: settings.place) { onPlace() }
+                Text(settings.place.explanation).font(.callout).foregroundStyle(.secondary)
                 Toggle("Start when I log in", isOn: Binding { startsAtLogin } set: { setLogin($0) })
                 if let problem { Text(verbatim: problem).font(.callout).foregroundStyle(.secondary) }
                 if LoginItem.needsApproval {

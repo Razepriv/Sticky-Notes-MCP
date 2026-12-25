@@ -36,7 +36,7 @@ With Sticky Notes MCP, the question is on a sticky note on the screen: **Send th
 - **Paper that behaves like paper.** The note hangs from a pin. A new item drops onto it and makes it swing. A longer list is heavier, so it swings slower. Pull the corner to turn the page, and let go too early and it falls back. It is drawn with Metal, and nothing is drawn while nothing moves.
 - **A creature of your own.** A soft cat, bunny, bear, frog or dragon that naps on the note, looks up when something is new, and likes to be petted. Pick its fur color, its name, and glasses, a bow tie, a scarf or a party hat. Or choose nobody.
 - **As serious as you like.** Five ready-made styles, from classic yellow to slate, with handwriting or clean letters. Or choose the paper, lines, pin, pen, sounds and volume yourself.
-- **Stays where you want it.** Always on top, on the desktop, or in the menu bar.
+- **Stays out of your way.** The note lives on the desktop, behind your windows. Click it, or its icon in the menu bar, and it comes to the front. It goes back when you are done. Or keep it always on top, or only in the menu bar.
 - **One star a day** for clearing the note. No points and no streaks.
 
 <p align="center"><img src="docs/images/creatures.png" width="720" alt="The five plush creatures lying on the note: cat, bunny, bear, frog and dragon"></p>
@@ -52,6 +52,8 @@ cd Sticky-Notes-MCP
 ```
 
 This builds `StickyNotesMCP.app` and puts it in your Applications folder. Open it from there. The first time, it sets itself to start when you log in. You can turn that off in its settings.
+
+To change the paper, the creature, the sounds or where the note lives, click the gear on the note. Opening the app again from Applications or Spotlight also brings up the note and its settings.
 
 ## Connect Claude Code or Codex
 
@@ -133,7 +135,7 @@ Sticky Notes MCP is a sticky note app for macOS that shows what Claude Code and 
 
 ### How do I know when Claude Code is waiting for my input?
 
-Connect Claude Code to Sticky Notes MCP. Its questions, permission requests and finished work then appear on a note that stays on top of your other windows, with a sound if you want one.
+Connect Claude Code to Sticky Notes MCP. Its questions, permission requests and finished work then appear on a note on your desktop, with a sound if you want one. The number in the menu bar tells you how many are waiting. If you like, the note can stay on top of your other windows.
 
 ### Does it work with Codex?
 

@@ -10,6 +10,7 @@ struct StarMonth {
     /// The key of each day, in order.
     let days: [String]
     let today: String
+    var weeks: Int { (offset + days.count + 6) / 7 }
 
     init(_ date: Date, calendar: Calendar = .current) {
         let month = calendar.dateInterval(of: .month, for: date) ?? DateInterval(start: date, duration: 0)
@@ -92,24 +93,19 @@ struct StarPage: View {
         let count = month.days.count { stars.contains($0) }
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: month.name).font(look.hand(24)).foregroundStyle(look.ink)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 3) {
-                ForEach(Array(month.weekdays.enumerated()), id: \.offset) { _, letter in
-                    Text(verbatim: letter).font(look.small(10)).foregroundStyle(look.faded)
+            // Not a lazy grid, which leaves its last row out of a picture.
+            VStack(spacing: 3) {
+                HStack(spacing: 0) {
+                    ForEach(Array(month.weekdays.enumerated()), id: \.offset) { _, letter in
+                        Text(verbatim: letter).font(look.small(10)).foregroundStyle(look.faded).frame(maxWidth: .infinity)
+                    }
                 }
-                ForEach(0..<month.offset, id: \.self) { _ in Color.clear.frame(height: 27) }
-                ForEach(Array(month.days.enumerated()), id: \.element) { index, day in
-                    ZStack {
-                        Text(verbatim: "\(index + 1)").font(look.hand(14))
-                            .foregroundStyle(day <= month.today ? look.ink : look.faded.opacity(0.65))
-                        if stars.contains(day) {
-                            FoilStar(light: light).frame(width: 27, height: 27)
-                                .rotationEffect(.degrees(Double(index * 37 % 25) - 12))
-                        } else if day == month.today {
-                            InkCircle().stroke(look.stroke, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
-                                .frame(width: 25, height: 23)
+                ForEach(0..<month.weeks, id: \.self) { week in
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { place in
+                            cell(week * 7 + place - month.offset, in: month, stars: stars).frame(maxWidth: .infinity).frame(height: 27)
                         }
                     }
-                    .frame(height: 27)
                 }
             }
             Text(verbatim: count == 0 ? "Clear the note to get today's star."
@@ -126,5 +122,25 @@ struct StarPage: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "Star chart for \(month.name). \(count == 1 ? "1 star" : "\(count) stars")."
             + " You get one for each day you clear the note."))
+    }
+
+    /// A day, or an empty place before the first or after the last.
+    @ViewBuilder private func cell(_ index: Int, in month: StarMonth, stars: Set<String>) -> some View {
+        if month.days.indices.contains(index) {
+            let day = month.days[index]
+            ZStack {
+                Text(verbatim: "\(index + 1)").font(look.hand(14))
+                    .foregroundStyle(day <= month.today ? look.ink : look.faded.opacity(0.65))
+                if stars.contains(day) {
+                    FoilStar(light: light).frame(width: 27, height: 27)
+                        .rotationEffect(.degrees(Double(index * 37 % 25) - 12))
+                } else if day == month.today {
+                    InkCircle().stroke(look.stroke, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                        .frame(width: 25, height: 23)
+                }
+            }
+        } else {
+            Color.clear
+        }
     }
 }

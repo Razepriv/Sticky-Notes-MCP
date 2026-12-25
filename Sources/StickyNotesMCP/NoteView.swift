@@ -19,6 +19,7 @@ struct NoteActions {
     var place: (String, CGRect?) -> Void = { _, _ in }
     /// Where the lines of a row's title are in the window.
     var lines: (String, [CGRect]) -> Void = { _, _ in }
+    var settings: () -> Void = {}
 }
 
 /// The words on the paper. The paper itself is drawn below them, by `PaperStage`.
@@ -55,10 +56,11 @@ struct NotePage: View {
                 // Room for the tube that the rest of the paper is wound into.
                 Color.clear.frame(height: 18)
             } else {
-                Group {
+                VStack(alignment: .leading, spacing: 0) {
+                    // A page that is turned goes at once: what is seen leaving is the sheet above it.
                     switch page {
-                    case .list: content
-                    case .stars: StarPage(model: model)
+                    case .list: content.transition(.identity)
+                    case .stars: StarPage(model: model).transition(.identity)
                     }
                 }
                 // Stays until the paper has rolled up over it.
@@ -93,15 +95,27 @@ struct NotePage: View {
             }
         }
         .overlay(alignment: .top) { if !isAttached, !isPicture { pin } }
+        .overlay(alignment: .bottomTrailing) { gear }
+    }
+
+    private var gear: some View {
+        Button(action: actions.settings) {
+            Image(systemName: "gearshape").font(.system(size: 12, weight: .medium)).foregroundStyle(look.faded)
+                .frame(width: 30, height: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, 6)
+        .help("Change the paper, the creature, the sounds and more")
+        .accessibilityLabel("Settings")
     }
 
     /// The pin is drawn with the paper. This is only the place to click it.
     private var pin: some View {
-        let isPinned = model.settings.place == .onTop
+        let isPinned = model.settings.place == .onDesktop
         return Button(action: actions.pin) { Color.clear.frame(width: 30, height: 32).contentShape(Rectangle()) }
             .buttonStyle(.plain)
-            .help(isPinned ? "Pull out the pin, so that windows can cover the note" : "Pin the note on top of everything")
-            .accessibilityLabel(isPinned ? "Unpin" : "Pin on top")
+            .help(isPinned ? "Pull out the pin, and the note stays in front of everything" : "Push in the pin, and the note stays on the desktop")
+            .accessibilityLabel(isPinned ? "Keep in front" : "Keep on the desktop")
     }
 
     private var corner: some View {

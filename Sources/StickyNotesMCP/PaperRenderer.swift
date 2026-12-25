@@ -19,6 +19,7 @@ struct Sheet {
     var hasPad: Float = 1
     var opacity: Float = 1
     var scale: Float = 2
+    var shade: Float = 1
 
     init(_ look: Look) {
         paper = look.paperVector
@@ -152,10 +153,13 @@ final class PaperRenderer {
         return texture
     }
 
-    func draw(_ sheet: Sheet, words: (any MTLTexture)? = nil, in layer: CAMetalLayer) {
+    /// The creature lies on top of a sheet that is turned over below it.
+    func draw(_ sheet: Sheet, words: (any MTLTexture)? = nil, holder: (creature: Plush, corner: CGPoint)? = nil, in layer: CAMetalLayer) {
         present(in: layer) { target in
-            let pass = Self.pass(target)
-            return { self.encode(sheet, words, pass, $0) }
+            {
+                self.encode(sheet, words, Self.pass(target), $0)
+                self.encode(holder, over: target, $0)
+            }
         }
     }
 
@@ -170,6 +174,10 @@ final class PaperRenderer {
                         _ target: any MTLTexture, _ buffer: any MTLCommandBuffer) {
         guard let pass = ballPass(target) else { return }
         encode(ball, words, pass, buffer)
+        encode(holder, over: target, buffer)
+    }
+
+    private func encode(_ holder: (creature: Plush, corner: CGPoint)?, over target: any MTLTexture, _ buffer: any MTLCommandBuffer) {
         guard let holder else { return }
         let above = Self.pass(target)
         above.colorAttachments[0].loadAction = .load
