@@ -51,7 +51,8 @@ if [[ "${1:-}" == "--install" ]]; then
   trap cleanUp EXIT
   trap 'exit 1' INT TERM HUP
 
-  if [[ -e "$installed" && "$(defaults read "$installed/Contents/Info" CFBundleIdentifier 2>/dev/null)" != io.github.razepriv.todo-note ]]; then
+  # Copies built before the app had an identifier of its own were called local.todo-note.
+  if [[ -e "$installed" && "$(defaults read "$installed/Contents/Info" CFBundleIdentifier 2>/dev/null)" != (io.github.razepriv|local).todo-note ]]; then
     echo "$installed is a different app, so nothing was installed." >&2
     exit 1
   fi
