@@ -33,11 +33,22 @@ struct StoreTests {
         try note.store.add(Draft(kind: .todo, title: "Old"), agent: .claude, folder: "/work/site")
         // As the first version left it.
         try note.store.db.run("ALTER TABLE items DROP COLUMN whom")
+        try note.store.db.run("ALTER TABLE items DROP COLUMN project")
         try note.store.db.run("PRAGMA user_version = 1")
         let upgraded = try Store(folder: note.folder, now: { note.time })
         #expect(try upgraded.visibleItems().map(\.title) == ["Old"])
         try upgraded.add(Draft(kind: .todo, title: "New", whom: "Acme"), agent: .claude, folder: "/work/site")
         #expect(try Store(folder: note.folder, now: { note.time }).visibleItems().compactMap(\.whom) == ["Acme"])
+        #expect(try upgraded.visibleItems().map(\.project) == ["site", "site"])
+    }
+
+    @Test func aNoteFromBeforeProjectsIsKeptAndUpgraded() throws {
+        let note = try Note()
+        try note.store.add(Draft(kind: .todo, title: "Old", whom: "Acme"), agent: .claude, folder: "/w/site/.claude/worktrees/fix")
+        try note.store.db.run("ALTER TABLE items DROP COLUMN project")
+        try note.store.db.run("PRAGMA user_version = 2")
+        let item = try #require(try Store(folder: note.folder, now: { note.time }).visibleItems().first)
+        #expect(item.whom == "Acme" && item.project == "site")
     }
 
     @Test func shortensLongTextInsteadOfRejectingIt() {

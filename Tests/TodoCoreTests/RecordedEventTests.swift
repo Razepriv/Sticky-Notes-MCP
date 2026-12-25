@@ -38,7 +38,7 @@ struct RecordedEventTests {
         try send("claude/prompt")
         try send("claude/permission-request")
         try waitForNotification()
-        #expect(try note.titles() == ["Allow Bash?"])
+        #expect(try note.titles() == ["Run “touch made.txt”?"])
         try send("claude/permission-denied")
         #expect(try note.titles().isEmpty)
     }
@@ -57,7 +57,7 @@ struct RecordedEventTests {
     @Test func anApprovedCommandThatFailsLeavesTheNote() throws {
         try send("claude/permission-request")
         try waitForNotification()
-        #expect(try note.titles() == ["Allow Bash?"])
+        #expect(try note.titles() == ["Run “touch made.txt”?"])
         try send("claude/tool-failed")
         #expect(try note.titles().isEmpty)
     }
@@ -69,14 +69,14 @@ struct RecordedEventTests {
         #expect(try note.titles().isEmpty)
 
         try send("claude/permission-still-waiting")
-        #expect(try note.titles() == ["Allow Bash?"])
+        #expect(try note.titles() == ["Run “touch made.txt”?"])
         try send("claude/tool-failed")
 
         try send("claude/permission-request")
         note.wait(age)
         try send("claude/permission-still-waiting")
         note.wait(600)
-        #expect(try note.titles() == (shows ? ["Allow Bash?"] : []))
+        #expect(try note.titles() == (shows ? ["Run “touch made.txt”?"] : []))
     }
 
     @Test func aSubagentsToolDoesNotClearTheMainAgentsRequest() throws {
@@ -84,7 +84,7 @@ struct RecordedEventTests {
         try waitForNotification()
         try send("claude/helper-tool-finished", ["tool_name": "Read"])
         try send("claude/helper-tool-finished")
-        #expect(try note.titles() == ["Allow Bash?"])
+        #expect(try note.titles() == ["Run “touch made.txt”?"])
         try send("claude/tool-failed")
         #expect(try note.titles().isEmpty)
     }
@@ -94,7 +94,7 @@ struct RecordedEventTests {
         try waitForNotification()
         try send("claude/tool-failed", ["tool_name": "Read"])
         try send("claude/tool-failed")
-        #expect(try note.titles() == ["Allow Bash?"])
+        #expect(try note.titles() == ["Run “touch made-by-helper.txt”?"])
         try send("claude/helper-tool-finished")
         #expect(try note.titles().isEmpty)
     }
@@ -105,7 +105,7 @@ struct RecordedEventTests {
         try send("claude/helper-permission-request")
         try waitForNotification()
         try send("claude/prompt")
-        #expect(try note.titles() == ["Allow Bash?"])
+        #expect(try note.titles() == ["Run “touch made-by-helper.txt”?"])
         try send("claude/helper-tool-finished")
         #expect(try note.titles().isEmpty)
     }
@@ -127,7 +127,7 @@ struct RecordedEventTests {
         try send("claude/helper-reported")
         note.wait(5)
         try send("claude/stop")
-        #expect(try note.titles() == ["done"])
+        #expect(try note.titles() == ["Finished working"])
     }
 
     @Test(arguments: [("subagent", "running", 0), ("workflow", "running", 0),
@@ -223,7 +223,7 @@ struct RecordedEventTests {
         #expect(try note.store.db.run("SELECT folder FROM chats").first?["folder"]?.string == "/Users/me/project")
     }
 
-    @Test(arguments: [("\n  \n\u{200B}\n\u{202E}Fixed it.\nMore.", "Fixed it."), ("\n\u{200B}\n", "Finished working")])
+    @Test(arguments: [("\n  \n\u{200B}\n\u{202E}Fixed it.\nMore.", "Fixed it"), ("\n\u{200B}\n", "Finished working")])
     func theReviewTitleIsTheFirstLineWithText(message: String, title: String) throws {
         try send("claude/prompt")
         note.wait(300)
@@ -240,7 +240,7 @@ struct RecordedEventTests {
         try send("claude/prompt")
         try send("claude/permission-request")
         try waitForNotification()
-        #expect(try note.titles() == ["Allow Bash?"])
+        #expect(try note.titles() == ["Run “touch made.txt”?"])
         try send("claude/stop")
         #expect(try open().isEmpty)
     }
@@ -256,7 +256,7 @@ struct RecordedEventTests {
         try send("claude/permission-request", ["tool_name": "Read"])
         try send("claude/helper-permission-request")
         try send("claude/stop-while-helper-runs")
-        #expect(try open() == ["Allow Bash?"])
+        #expect(try open() == ["Run “touch made-by-helper.txt”?"])
     }
 
     @Test func yourPromptClearsTheMainAgentsRequest() throws {

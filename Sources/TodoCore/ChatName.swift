@@ -35,8 +35,7 @@ public enum ChatName {
     }
 
     public static func fallback(folder: String, prompt: String) -> String? {
-        // An empty path would name the helper's own working directory.
-        let folderName = folder.isEmpty ? "" : URL(filePath: folder.folderPath).lastPathComponent
+        let folderName = Project.name(of: folder) ?? ""
         let start = prompt.cleanedLine(to: 40)
         return clean([folderName, start].filter(\.isVisible).joined(separator: ": "))
     }

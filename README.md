@@ -29,8 +29,8 @@ With Sticky Notes MCP, the question is on a sticky note on the screen: **Send th
 
 ## Features
 
-- **Shows what needs you.** Permission requests, questions, finished work to review, and to-dos, in that order.
-- **Says for what and for whom.** Each row names the project, the chat, and the client or person if the agent knows it.
+- **Shows what needs you.** Permission requests, questions, finished work to review, and to-dos, in that order. A request says what the agent wants to do, such as *Run “npm test”?*, and its details have the whole command.
+- **Says for what and for whom.** Each row names the project, the chat, and the client or person if the agent knows it. Work in a subfolder or a Git worktree counts for its project.
 - **Takes you there.** A click opens the exact Codex chat, or the Claude app with the chat's name on the note.
 - **Approve with one tick.** You have five seconds to undo. If you want, approving a question also tells the agent to go ahead.
 - **Paper that behaves like paper.** The note hangs from a pin. A new item drops onto it and makes it swing. A longer list is heavier, so it swings slower. Pull the corner to turn the page, and let go too early and it falls back. It is drawn with Metal, and nothing is drawn while nothing moves.
@@ -121,7 +121,7 @@ Only programs on your Mac can connect, and web pages are refused. The API cannot
 ## Privacy and security
 
 - Sticky Notes MCP has no account, no server and no tracking, and it contacts nothing on the internet. If you let it continue an agent, that agent uses its own connection.
-- Items are stored unencrypted in `~/Library/Application Support/StickyNotesMCP`, readable only by your user account.
+- Items are stored unencrypted in `~/Library/Application Support/StickyNotesMCP`, readable only by your user account. That includes the commands agents ask to run and their last messages. Plain passwords and keys in commands are hidden, as far as the app can recognize them.
 - Text from agents is shown as plain text and never run.
 - It never skips an agent's permission checks.
 

@@ -26,7 +26,7 @@ struct RunTests {
         try note.store.finishRun(id, reply: "\nSent the proposal.\nIt went to Acme.")
         let item = try #require(try note.store.visibleItems().first)
         #expect(item.kind == .review)
-        #expect(item.title == "Sent the proposal.")
+        #expect(item.title == "Sent the proposal")
         #expect(item.details == "\nSent the proposal.\nIt went to Acme.")
         #expect(item.chatID == chatA.id)
         #expect(try note.store.items(folder: chatA.folder, state: .approved).map(\.id) == [id])
@@ -99,7 +99,7 @@ struct RunTests {
         try note.hook("UserPromptSubmit", ["prompt": "Another one"])
         note.wait(600)
         try note.hook("Stop", ["last_assistant_message": "Also done."])
-        #expect(try note.titles() == ["Also done."])
+        #expect(try note.titles() == ["Also done"])
     }
 
     @Test func aReviewAddedDuringTheRunAndClosedSinceLeavesNoSecondReview() throws {
@@ -117,7 +117,7 @@ struct RunTests {
         let id = try continuing(note)
         try note.addFromTool(.todo, "Buy milk", to: chatA)
         try note.store.finishRun(id, reply: "Sent.")
-        #expect(Set(try note.titles()) == ["Buy milk", "Sent."])
+        #expect(Set(try note.titles()) == ["Buy milk", "Sent"])
     }
 
     @Test func aSecondQuestionInTheSameChatWaitsForTheFirstRun() throws {

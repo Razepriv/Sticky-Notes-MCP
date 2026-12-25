@@ -127,7 +127,7 @@ private extension Item {
     var fields: [String: Any] {
         let all: [String: Any?] = [
             "id": id, "kind": kind.rawValue, "agent": agent.rawValue, "state": state.rawValue, "title": title, "for": whom,
-            "question": question, "details": details, "prompt": prompt, "link": link, "folder": folder, "chat": chatName,
+            "question": question, "details": details, "prompt": prompt, "link": link, "folder": folder, "project": project, "chat": chatName,
             "tool": toolName, "created_at": createdAt.formatted(.iso8601),
         ]
         return all.compactMapValues(\.self)

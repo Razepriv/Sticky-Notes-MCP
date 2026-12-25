@@ -44,10 +44,9 @@ public struct Draft: Sendable {
         self.whom = whom.map { $0.cleanedLine(to: 60) }.flatMap { $0.isVisible ? $0 : nil }
     }
 
-    /// A review of an agent's last message, titled with its first line that has text.
+    /// A review of an agent's last message, titled with the first thing it says.
     static func review(of message: String) -> Draft {
-        let firstLine = message.split(whereSeparator: \.isNewline).map(String.init).first(where: \.isVisible)
-        return Draft(kind: .review, title: firstLine ?? "Finished working", details: message)
+        Draft(kind: .review, title: Title.summary(of: message) ?? "Finished working", details: message)
     }
 }
 
@@ -70,11 +69,8 @@ public struct Item: Equatable, Sendable {
     public let createdAt: Date
     public let toolName: String?
 
-    /// The name of the folder the agent works in, which is usually the project's.
-    public var project: String? {
-        let name = folder.split(separator: "/").last.map(String.init)
-        return folder == NSHomeDirectory() ? nil : name
-    }
+    /// The name of the project the agent works in, or nil in the home folder.
+    public let project: String?
 
     /// The project and the chat, for example "site: Fix the login". A chat without a name of its own is already
     /// called after its folder, so that is not said twice.

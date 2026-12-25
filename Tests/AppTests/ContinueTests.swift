@@ -23,7 +23,7 @@ struct ContinueTests {
         try app.standIn(for: chat.agent, #"printf '%s\n' "$@" > "$ARGS"; echo "Sent it.""#)
         let item = try approve(in: app, chat: chat)
         #expect(await app.until { app.model.refresh(); return app.model.items.first?.kind == .review })
-        #expect(app.model.items.map(\.title) == ["Sent it."])
+        #expect(app.model.items.map(\.title) == ["Sent it"])
         #expect(try app.state(item) == .approved)
         #expect(app.text("args") == """
             \(start)

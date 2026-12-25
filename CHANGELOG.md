@@ -9,9 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The app is now called Sticky Notes MCP. It was Todo Note. The MCP server is `sticky-notes`, and items are kept in `~/Library/Application Support/StickyNotesMCP`
 - The note lives on the desktop. A click on it or on its menu bar icon brings it in front of the other windows, and it goes back when you are done. Pulling out the pin keeps it in front
 - Opening the app while it runs also opens its settings, and the note has a gear for them
+- Permission requests say what the agent wants to do, with the whole command in the details
+- Agents are asked for titles that say what an item is about, and "Done" is not accepted
 
 ### Fixed
 
+- Subfolders and Git worktrees showed their own name instead of the project's
+- Titles made from an agent's last message showed Markdown signs, stopped in the middle of a sentence, or only said "Done!"
 - A page turned near the top of the screen came off lower down, as a second note
 - The words of both pages showed on top of each other for a moment after a turn
 - The note changed its height as soon as its corner was touched, not when the page had left

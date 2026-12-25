@@ -8,12 +8,13 @@ struct MCPServer {
     let agent: Agent
     let log: Log
 
+    /// At most 512 characters, because agents may cut the rest. More about titles is in the tool's own description.
     static let instructions = """
-        Sticky Notes MCP is the user's sticky note. Call add_item when you finish work the user should check \
-        (kind "review"), when you are blocked on an answer from the user (kind "question"), or when you find a \
-        follow-up task for the user (kind "todo"). Do not add items for quick replies or routine steps. Use a \
-        short, specific title. Always pass your working folder, and say in "for" who or what it is for if you know. Questions and reviews clear when the user \
-        replies, and to-dos stay until the user closes them.
+        The user's sticky note. Call add_item when you finish work the user should check (kind "review"), are blocked \
+        on an answer ("question"), or find a follow-up for the user ("todo"), not for routine steps. The title is read \
+        later, among other projects: say what it is about, like "Check the sign-up form on staging", never "Done". \
+        Pass your working folder, and "for" if known. Questions and reviews clear when the user replies, and to-dos \
+        stay until the user closes them.
         """
 
     func respond(to line: String) -> String? {
@@ -55,6 +56,9 @@ struct MCPServer {
                 return ("kind must be question, review, or todo.", true)
             }
             guard let title = text("title") else { return ("title is required.", true) }
+            if Title.isEmptyTalk(title) {
+                return ("title must say what this is about, for example \"Check the new sign-up form on staging\".", true)
+            }
             if kind == .question, text("question") == nil {
                 return ("question is required when kind is question.", true)
             }
@@ -62,7 +66,8 @@ struct MCPServer {
                               prompt: text("prompt"), link: text("link"), whom: text("for"))
             let droppedLink = text("link") != nil && draft.link == nil
             return withStore("add_item") { store in
-                let receipt = HookHandler.receipt(for: try store.add(draft, agent: agent, folder: folder))
+                let receipt = HookHandler.receipt(for: try store.add(
+                    draft, agent: agent, folder: folder, project: Project.name(of: folder) ?? ""))
                 return droppedLink
                     ? receipt + " The link was left out: only absolute file paths and https addresses work."
                     : receipt
@@ -117,7 +122,7 @@ struct MCPServer {
                     "properties": [
                         "kind": string("review: finished work to check. question: you need an answer. todo: a task for the user.",
                                        ["question", "review", "todo"]),
-                        "title": string("Short and specific, up to 80 characters."),
+                        "title": string("What it is about and what happened or is needed, such as \"Check the new sign-up form on staging\". Plain words, up to 80 characters."),
                         "folder": string("Absolute path of your working folder."),
                         "for": string("Who or what this is for, such as a client, a person, or a product. Up to 60 characters. Leave it out if you don't know."),
                         "question": string("The exact question to answer. Required for kind question."),

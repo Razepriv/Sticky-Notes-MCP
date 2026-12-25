@@ -19,7 +19,7 @@ extension Store {
                 """, [.text(chat.agent.rawValue), .text(chat.id), .text(tool.cleanedName),
                       Value(subagent?.cleanedName)]).first
             try clearPermissions(.tool(tool, subagent: subagent), chat: chat)
-            _ = try insert(draft, agent: chat.agent, chatID: chat.id, folder: chat.folder, source: .hook,
+            _ = try insert(draft, agent: chat.agent, chatID: chat.id, folder: chat.folder, project: project(of: chat), source: .hook,
                            tool: tool.cleanedName, subagent: subagent?.cleanedName,
                            createdAt: waiting?["created_at"]?.double,
                            visibleAt: waiting.map { $0["visible_at"]?.double } ?? visibleAt)

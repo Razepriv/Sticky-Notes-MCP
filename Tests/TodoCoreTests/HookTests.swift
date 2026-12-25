@@ -66,7 +66,7 @@ struct HookTests {
         let items = try note.store.visibleItems()
         #expect(items.count == expected)
         if let item = items.first {
-            #expect(item.title == "Fixed the login.")
+            #expect(item.title == "Fixed the login")
             #expect(item.details == "Fixed the login.\nDetails follow.")
             #expect(item.source == .hook)
         }

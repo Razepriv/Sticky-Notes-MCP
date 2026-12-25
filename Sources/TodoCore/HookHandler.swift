@@ -113,9 +113,11 @@ public struct HookHandler {
             let question = first.flatMap { $0.isVisible ? $0 : nil }
             return Draft(kind: .permission, title: question ?? "Answer a question", question: question)
         case (.claude, "ExitPlanMode"):
-            return Draft(kind: .permission, title: "Review the plan")
+            let plan = (event["tool_input"] as? [String: Any])?["plan"] as? String
+            let subject = plan.flatMap(Title.summary)
+            return Draft(kind: .permission, title: subject.map { "Review the plan: \($0)" } ?? "Review the plan", details: plan)
         default:
-            return Draft(kind: .permission, title: "Allow \(tool)?")
+            return Title.request(for: tool, event["tool_input"] as? [String: Any] ?? [:])
         }
     }
 

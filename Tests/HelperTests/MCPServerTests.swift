@@ -96,6 +96,12 @@ final class MCPServerTests {
         #expect(!kept.text.contains("left out"))
     }
 
+    @Test(arguments: ["Done!", "review", "✅ All set."])
+    func asksAgainForATitleThatSaysNothing(title: String) throws {
+        let result = try call("add_item", ["kind": "review", "title": title, "folder": "/work/site"])
+        #expect(result.isError)
+    }
+
     @Test func saysHowItemsClear() {
         #expect(MCPServer.instructions.contains(
             "Questions and reviews clear when the user replies, and to-dos stay until the user closes them."))

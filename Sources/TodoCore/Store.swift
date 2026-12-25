@@ -27,14 +27,15 @@ public final class Store {
 
     private func createTables() throws {
         // Checked first, so that opening an existing note never needs the write lock.
-        guard try version() < 2 else { return }
+        guard try version() < 3 else { return }
         try transaction {
             // Another helper may have done it while this one waited for the lock.
             switch try version() {
             case 0: break
-            case 1:
-                try db.run("ALTER TABLE items ADD COLUMN whom TEXT")
-                try db.run("PRAGMA user_version = 2")
+            case let old where old < 3:
+                if old < 2 { try db.run("ALTER TABLE items ADD COLUMN whom TEXT") }
+                try db.run("ALTER TABLE items ADD COLUMN project TEXT")
+                try db.run("PRAGMA user_version = 3")
                 return
             default: return
             }
@@ -44,14 +45,14 @@ public final class Store {
                   folder TEXT NOT NULL, title TEXT NOT NULL, question TEXT, details TEXT, prompt TEXT,
                   link TEXT, source TEXT NOT NULL, state TEXT NOT NULL, marker TEXT,
                   created_at REAL NOT NULL, updated_at REAL NOT NULL, closed_at REAL,
-                  tool_name TEXT, subagent_id TEXT, visible_at REAL, whom TEXT)
+                  tool_name TEXT, subagent_id TEXT, visible_at REAL, whom TEXT, project TEXT)
                 """)
             try db.run("""
                 CREATE TABLE IF NOT EXISTS chats (
                   agent TEXT NOT NULL, chat_id TEXT NOT NULL, chat_name TEXT, folder TEXT NOT NULL,
                   turn_started_at REAL, last_event_at REAL NOT NULL, PRIMARY KEY (agent, chat_id))
                 """)
-            try db.run("PRAGMA user_version = 2")
+            try db.run("PRAGMA user_version = 3")
         }
     }
 
@@ -64,15 +65,16 @@ public final class Store {
     // MARK: Adding
 
     /// Saves an item from the MCP tool. Its chat is not known yet; `attach` fills that in.
-    public func add(_ draft: Draft, agent: Agent, folder: String) throws -> String {
-        try insert(draft, agent: agent, chatID: nil, folder: folder.folderPath, source: .tool)
+    /// Without a `project`, the note goes by the folder's path.
+    public func add(_ draft: Draft, agent: Agent, folder: String, project: String? = nil) throws -> String {
+        try insert(draft, agent: agent, chatID: nil, folder: folder.folderPath, project: project, source: .tool)
     }
 
     /// Saves a question or review from a hook, replacing the chat's current one.
     public func add(_ draft: Draft, chat: Chat) throws {
         try transaction {
             try clearOpen(slot(of: draft.kind), chat: chat)
-            _ = try insert(draft, agent: chat.agent, chatID: chat.id, folder: chat.folder, source: .hook)
+            _ = try insert(draft, agent: chat.agent, chatID: chat.id, folder: chat.folder, project: project(of: chat), source: .hook)
         }
     }
 
@@ -101,9 +103,9 @@ public final class Store {
                 try clearOpen(slot(of: kind), chat: chat)
             }
             try db.run("""
-                UPDATE items SET chat_id = ?, folder = coalesce(nullif(?, ''), folder), created_at = coalesce(?, created_at), updated_at = ?
+                UPDATE items SET chat_id = ?, folder = coalesce(nullif(?, ''), folder), project = coalesce(?, project), created_at = coalesce(?, created_at), updated_at = ?
                 WHERE id = ?
-                """, [.text(chat.id), .text(chat.folder), createdAt.map(Value.real) ?? .null,
+                """, [.text(chat.id), .text(chat.folder), Value(chat.folder.isEmpty ? nil : project(of: chat)), createdAt.map(Value.real) ?? .null,
                       .real(timestamp), .text(itemID)])
         }
     }
@@ -212,22 +214,30 @@ public final class Store {
                   .text(kind.rawValue)] + values)
     }
 
-    func insert(_ draft: Draft, agent: Agent, chatID: String?, folder: String, source: Source,
+    /// Empty for a folder that is no project. A hook event without a folder takes the one known for the chat.
+    func project(of chat: Chat) throws -> String {
+        let folder = try !chat.folder.isEmpty ? chat.folder : db.run(
+            "SELECT folder FROM chats WHERE agent = ? AND chat_id = ?",
+            [.text(chat.agent.rawValue), .text(chat.id)]).first?["folder"]?.string ?? ""
+        return Project.name(of: folder) ?? ""
+    }
+
+    func insert(_ draft: Draft, agent: Agent, chatID: String?, folder: String, project: String? = nil, source: Source,
                 tool: String? = nil, subagent: String? = nil, createdAt: Double? = nil,
                 visibleAt: Double? = nil) throws -> String {
         let id = UUID().uuidString.lowercased()
         // A hook event without a folder takes the one already known for the chat.
         try db.run("""
             INSERT INTO items (id, kind, agent, chat_id, folder, title, question, details, prompt, link,
-              source, state, created_at, updated_at, tool_name, subagent_id, visible_at, whom)
+              source, state, created_at, updated_at, tool_name, subagent_id, visible_at, whom, project)
             VALUES (?, ?, ?, ?, coalesce(nullif(?, ''),
               (SELECT folder FROM chats WHERE agent = ? AND chat_id = ?), ''),
-              ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)
+              ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?)
             """, [.text(id), .text(draft.kind.rawValue), .text(agent.rawValue), Value(chatID),
                   .text(folder), .text(agent.rawValue), Value(chatID),
                   .text(draft.title), Value(draft.question), Value(draft.details), Value(draft.prompt),
                   Value(draft.link), .text(source.rawValue), .real(createdAt ?? timestamp), .real(timestamp),
-                  Value(tool), Value(subagent), visibleAt.map(Value.real) ?? .null, Value(draft.whom)])
+                  Value(tool), Value(subagent), visibleAt.map(Value.real) ?? .null, Value(draft.whom), Value(project)])
         return id
     }
 
@@ -253,6 +263,7 @@ extension Item {
                   question: row["question"]?.string, details: row["details"]?.string,
                   prompt: row["prompt"]?.string, link: row["link"]?.string, whom: row["whom"]?.string, source: source, state: state,
                   marker: row["marker"]?.string, createdAt: Date(timeIntervalSince1970: createdAt),
-                  toolName: row["tool_name"]?.string)
+                  toolName: row["tool_name"]?.string,
+                  project: row["project"]?.string.map { $0.isEmpty ? nil : $0 } ?? Project.nameFromPath(folder))
     }
 }

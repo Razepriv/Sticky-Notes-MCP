@@ -61,7 +61,7 @@ struct PermissionTests {
 
     @Test func marksTheDatabaseVersion() throws {
         let note = try Note()
-        #expect(try note.store.db.run("PRAGMA user_version").first?["user_version"]?.double == 2)
+        #expect(try note.store.db.run("PRAGMA user_version").first?["user_version"]?.double == 3)
     }
 
     @Test func aFailedEventChangesNothing() throws {
